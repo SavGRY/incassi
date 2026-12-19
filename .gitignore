@@ -318,3 +318,6 @@ generated/
 
 # Scanner certificate, specific to each printer
 backend/certs/
+
+# AI
+docs/
