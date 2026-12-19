@@ -1,5 +1,5 @@
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 from typing import Annotated
 
 import jwt
@@ -90,9 +90,9 @@ def create_access_token(
 ) -> TokenData:
     to_encode: dict = data.copy()
     if expires_delta:
-        expire = datetime.now(timezone.utc) + expires_delta
+        expire = datetime.now(UTC) + expires_delta
     else:
-        expire = datetime.now(timezone.utc) + timedelta(minutes=15)
+        expire = datetime.now(UTC) + timedelta(minutes=15)
     encoded_jwt = jwt.encode(payload=to_encode, key=SECRET_KEY, algorithm=ALGORITHM)
     return TokenData(token=encoded_jwt, expire_at=expire)
 
@@ -156,7 +156,7 @@ def check_user_already_registered(email: str):
     if user_in_db:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="User {} already exists, please login".format(email),
+            detail=f"User {email} already exists, please login",
         )
 
 
