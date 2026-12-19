@@ -27,7 +27,7 @@
     "@angular/core": "^22.1.4",
     "@angular/forms": "^22.1.4",
     "@angular/platform-browser": "^22.1.4",
-    "@angular/router": "^22.1.4",
+    "@angular/router": "^22.2.1",
     "@openng/icons": "^1.0.0",
     "@openng/optimus-ui": "^2.0.2",
     "@openng/optimus-ui-tailwindcss": "^2.0.2",
@@ -41,12 +41,12 @@
   },
   "devDependencies": {
     "@angular/build": "^22.1.6",
-    "@angular/cli": "^21.1.5",
+    "@angular/cli": "^22.3.2",
     "@angular/compiler-cli": "^22.1.4",
     "@biomejs/biome": "2.5.12",
     "@tailwindcss/language-server": "^0.16.0",
     "jsdom": "^28.0.0",
     "typescript": "^6.0.3",
-    "vitest": "^4.0.8"
+    "vitest": "^4.1.12"
   }
 }
