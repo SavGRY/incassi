@@ -48,22 +48,20 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
     return bcrypt.checkpw(password=password_byte_enc, hashed_password=real_hash_bytes)
 
 
-def authenticate_user(email: str, password: str, db: Session):
-    # Todo: si ma c'è un  constraint sulla mail? Se si registrano + utenti con la stessa email?
-    stmt = select(User).where(User.email == email)
-    user = db.scalar(stmt)
-    if not user:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="User not found"
-        )
-    # `user.password` is the hashed password stored in the db
-    # `hashed_password_from_form` is the hashed password from the form
-    # if they are not equal, the password is wrong
-    if not verify_password(plain_password=password, hashed_password=user.password):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail="Wrong password, try again"
-        )
-    return user
+def authenticate_user(email: str, password: str, db: Session) -> User | None:
+    """
+    Find the user owning the credentials. An unknown email and a wrong password
+    give the same answer, so the caller cannot reveal which emails exist.
+
+    :param email: The email of the user
+    :param password: The plain password to check
+    :param db: The session of the request
+    :return: The user, or ``None`` if the credentials are wrong
+    """
+    user = db.scalar(select(User).where(User.email == email))
+    if user and verify_password(plain_password=password, hashed_password=user.password):
+        return user
+    return None
 
 
 def give_token_to_user(user: User) -> None:

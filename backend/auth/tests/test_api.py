@@ -113,3 +113,19 @@ def test_login_issues_a_fresh_token_and_revokes_the_old_one(active_user, db_sess
         ).status_code
         == 200
     )
+
+
+def test_login_with_an_unknown_email_is_rejected_like_a_wrong_password(active_user):
+    """
+    An unknown email and a wrong password get the same 401, so the API never
+    reveals which emails are registered.
+
+    :param active_user: The registered user
+    """
+    unknown = client.post(
+        LOGIN_URL, data={"email": "nobody@example.com", "password": TEST_PASSWORD}
+    )
+    wrong = client.post(LOGIN_URL, data={"email": TEST_EMAIL, "password": "wrong"})
+
+    assert unknown.status_code == wrong.status_code == 401
+    assert unknown.json() == wrong.json() == {"detail": "Invalid credentials"}
