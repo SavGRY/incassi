@@ -1,4 +1,5 @@
 from core.db.database import get_db
+from core.deps import get_current_user
 from core.db.models import Client
 from core.domain import API_PREFIX
 from core.main import app
@@ -128,7 +129,7 @@ def test_list_returns_the_created_clients(auth_headers):
     assert VALID_PAYLOAD["code"] in codes
 
 
-def test_list_returns_an_empty_list_when_there_is_no_client(auth_headers):
+def test_list_returns_an_empty_list_when_there_is_no_client(test_user):
     # An empty catalogue is a legitimate state, not a 404: the frontend loads
     # this endpoint to fill the autocomplete before any client exists. The db
     # dependency is faked rather than emptied: the dev database is shared and
@@ -142,10 +143,11 @@ def test_list_returns_an_empty_list_when_there_is_no_client(auth_headers):
             return EmptyQuery()
 
     app.dependency_overrides[get_db] = lambda: EmptySession()
+    app.dependency_overrides[get_current_user] = lambda: test_user
     try:
-        response = client.get(LIST_URL, headers=auth_headers)
+        response = client.get(LIST_URL)
     finally:
-        app.dependency_overrides.pop(get_db)
+        app.dependency_overrides.clear()
 
     assert response.status_code == 200
     assert response.json() == []

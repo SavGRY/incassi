@@ -10,7 +10,6 @@ from fastapi import (
     Form,
     HTTPException,
     Query,
-    Request,
     UploadFile,
     status,
 )
@@ -19,6 +18,7 @@ from sqlalchemy.orm import Session, selectinload
 from starlette.responses import FileResponse, Response
 
 from core.db.database import get_db
+from core.deps import CurrentUser, get_current_user
 from core.db.models import Incasso, Client, Payment, Media, User, TypeOfMedia
 from incasso.images import read_images
 from incasso.pdf import generate_incasso_pdf, generate_riepilogo_pdf
@@ -30,18 +30,17 @@ PREVIEW_SCALE = 0.5
 router = APIRouter(
     prefix="/incasso",
     tags=["incasso"],
+    dependencies=[Depends(get_current_user)],
 )
 
 
 @router.post(path="/create", status_code=status.HTTP_201_CREATED)
 async def create_incasso(
-    request: Request,
+    user: CurrentUser,
     list_of_payment: PaymentListModel = Form(...),
     list_of_images: list[UploadFile] = File(None),
     db: Session = Depends(get_db),
 ):
-    user = db.get(User, request.state.user.id)
-
     # Every check runs before the first row is written.
     images = await read_images(list_of_images or [])
 
@@ -152,18 +151,18 @@ def create_media(
 
 @router.get(path="/list", response_model=list[IncassoDocument])
 async def list_incasso_documents(
-    request: Request,
+    user: CurrentUser,
     limit: int | None = Query(default=None, ge=1, le=100),
     db: Session = Depends(get_db),
 ):
     """
     API that lists the documents generated for the caller's incassi, newest first
 
+    :param user: The current user from the request
     :param limit: How many documents to return, all of them when omitted
     :param db: The db session, defaults to Depends(get_db)
     :return: The documents, empty when there is none
     """
-    user: User = request.state.user
     media_list = (
         db.query(Media)
         .options(selectinload(Media.incasso).selectinload(Incasso.payments))
@@ -191,18 +190,18 @@ async def list_incasso_documents(
     responses={200: {"content": {"image/png": {}}}},
 )
 async def preview_media(
-    request: Request,
+    user: CurrentUser,
     media_id: int,
     db: Session = Depends(get_db),
 ):
     """
     API that renders the first page of one of the caller's documents as a PNG
 
+    :param user: The current user from the request
     :param media_id: The document to preview
     :param db: The db session, defaults to Depends(get_db)
     :return: The PNG, 404 when the document is not the caller's or its file is gone
     """
-    user: User = request.state.user
     media = (
         db.query(Media).filter(Media.id == media_id, Media.user_id == user.id).first()
     )
@@ -230,7 +229,7 @@ async def preview_media(
     response_description="The generated incasso pdf",
 )
 async def download_incasso(
-    request: Request,
+    user: CurrentUser,
     incasso_id: int,
     db: Session = Depends(get_db),
     type_of_download: str = "",
@@ -247,7 +246,6 @@ async def download_incasso(
 
     # The incasso must belong to the caller, otherwise anyone authenticated
     # could download everybody else's documents by guessing an id.
-    user: User = request.state.user
     incasso = (
         db.query(Incasso)
         .filter(Incasso.id == incasso_id, Incasso.user_id == user.id)

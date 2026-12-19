@@ -7,10 +7,13 @@ import httpx
 from fastapi import APIRouter, Depends, HTTPException, status
 from starlette.responses import Response
 
+from core.deps import get_current_user
 from scanner.escl import ScannerBusyError, ScannerError, get_scanner_info, scan_a4
 from scanner.schema import ScannerResponse
 
-router = APIRouter(prefix="/scanner", tags=["scanner"])
+router = APIRouter(
+    prefix="/scanner", tags=["scanner"], dependencies=[Depends(get_current_user)]
+)
 
 SCANNER_TIMEOUT_SECONDS = 60
 

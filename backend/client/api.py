@@ -2,6 +2,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Form
 from sqlalchemy.orm import Session
 from core.db.database import get_db
+from core.deps import get_current_user
 from core.db.models import Client
 from client.schema import (
     Client as ClientSchema,
@@ -10,7 +11,9 @@ from client.schema import (
 )
 from fastapi import status, HTTPException
 
-router = APIRouter(prefix="/client", tags=["client"])
+router = APIRouter(
+    prefix="/client", tags=["client"], dependencies=[Depends(get_current_user)]
+)
 
 
 @router.post(
