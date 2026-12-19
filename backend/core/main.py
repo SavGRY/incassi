@@ -1,3 +1,5 @@
+import logging
+
 from core.domain import API_PREFIX
 from core.db.database import engine
 from core.db.models import Base
@@ -20,6 +22,14 @@ ORIGINS = [
 ]
 
 Base.metadata.create_all(bind=engine)
+
+# Uvicorn sets up only its own loggers: without this, the INFO lines of the
+# features are dropped.
+logging.basicConfig(
+    level=logging.INFO, format="%(levelname)s:     %(name)s - %(message)s"
+)
+# WeasyPrint logs every rendering step of every PDF at INFO.
+logging.getLogger("weasyprint.progress").setLevel(logging.WARNING)
 
 app = FastAPI()
 

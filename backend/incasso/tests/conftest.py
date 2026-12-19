@@ -22,7 +22,7 @@ def db_session():
 @pytest.fixture(autouse=True)
 def generated_dir(tmp_path, monkeypatch):
     """The PDFs of the tests go to a temporary folder, never to `generated`"""
-    monkeypatch.setattr("incasso.api.PDF_BASE_PATH", str(tmp_path))
+    monkeypatch.setattr("incasso.services.PDF_BASE_PATH", str(tmp_path))
     return tmp_path
 
 

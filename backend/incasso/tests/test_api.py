@@ -1,4 +1,5 @@
 import json
+import os
 from datetime import datetime
 
 from fastapi.testclient import TestClient
@@ -7,7 +8,11 @@ from core.db.models import Incasso, Media, Payment, TypeOfMedia, User
 from core.domain import API_PREFIX
 from core.main import app
 from incasso.images import MAX_IMAGE_BYTES, MAX_IMAGES
-from incasso.pdf import _get_html_for_riepologo
+from incasso.pdf import (
+    _get_html_for_envelope,
+    _get_html_for_riepologo,
+    generate_incasso_pdf,
+)
 from incasso.tests.conftest import TEST_CLIENT_CODE
 
 client = TestClient(app)
@@ -41,7 +46,7 @@ def test_create_incasso_requires_authentication():
 
 
 def test_create_incasso_takes_the_user_from_the_session(
-    auth_headers, db_session, test_user
+    auth_headers, db_session, test_user, generated_dir
 ):
     response = client.post(
         CREATE_URL,
@@ -54,6 +59,71 @@ def test_create_incasso_takes_the_user_from_the_session(
     incasso = db_session.query(Incasso).filter(Incasso.user_id == test_user.id).one()
     assert sorted(p.amount for p in incasso.payments) == [80, 120.5]
     assert len(incasso.media) == 2
+    assert all(os.path.isfile(m.pdf_path) for m in incasso.media)
+    assert {os.path.dirname(m.pdf_path) for m in incasso.media} == {
+        f"{generated_dir}/busta",
+        f"{generated_dir}/riepilogo",
+    }
+
+
+def test_envelope_prints_the_payment_type_in_italian(auth_headers, monkeypatch):
+    html = []
+
+    def spy(incasso):
+        html.append(_get_html_for_envelope(incasso))
+        return generate_incasso_pdf(incasso)
+
+    monkeypatch.setattr("incasso.services.generate_incasso_pdf", spy)
+
+    response = client.post(
+        CREATE_URL,
+        data=payment_form(a_payment(), a_payment(type_of_payment="check")),
+        headers=auth_headers,
+    )
+
+    assert response.status_code == 201
+    assert "contanti" in html[0]
+    assert "assegno" in html[0]
+
+
+def test_create_incasso_refuses_an_unknown_client(auth_headers, db_session, test_user):
+    response = client.post(
+        CREATE_URL,
+        data=payment_form(a_payment(), a_payment(client_code=TEST_CLIENT_CODE + 1)),
+        headers=auth_headers,
+    )
+
+    assert response.status_code == 404
+    assert_nothing_saved(db_session, test_user)
+
+
+def test_create_incasso_saves_nothing_when_a_pdf_fails(
+    auth_headers, db_session, test_user, generated_dir, monkeypatch
+):
+    """The envelope is written, the summary fails: no row and no file stays"""
+
+    class BrokenSummary:
+        def write_pdf(self, target):
+            # A file broken halfway must go as well.
+            with open(target, "wb") as f:
+                f.write(b"%PDF-")
+            raise OSError("disk full at /secret/path")
+
+    monkeypatch.setattr(
+        "incasso.services.generate_riepilogo_pdf", lambda images: BrokenSummary()
+    )
+
+    response = client.post(
+        CREATE_URL,
+        data=payment_form(a_payment()),
+        files=[a_png()],
+        headers=auth_headers,
+    )
+
+    assert response.status_code == 500
+    assert "secret" not in response.text
+    assert_nothing_saved(db_session, test_user)
+    assert not [f for f in generated_dir.rglob("*") if f.is_file()]
 
 
 def test_create_incasso_ignores_a_token_in_the_query(auth_headers, db_session):
