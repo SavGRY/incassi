@@ -1,3 +1,5 @@
+from datetime import UTC, datetime, timedelta
+
 from auth.tests.conftest import TEST_EMAIL, TEST_PASSWORD
 from core.domain import API_PREFIX
 from core.main import app
@@ -30,6 +32,13 @@ def test_logout_rejects_an_unknown_token():
 
 
 def test_logout_deactivates_the_user(auth_headers, active_user, db_session):
+    """
+    Logout deactivates the user and clears the token, which stops working.
+
+    :param auth_headers: The headers carrying the user's token
+    :param active_user: The logged in user
+    :param db_session: The session used to read the user again
+    """
     response = client.post(LOGOUT_URL, headers=auth_headers)
 
     assert response.status_code == 204
@@ -37,6 +46,24 @@ def test_logout_deactivates_the_user(auth_headers, active_user, db_session):
 
     db_session.refresh(active_user)
     assert active_user.is_active is False
+    assert active_user.token is None
+    assert client.post(LOGOUT_URL, headers=auth_headers).status_code == 401
+
+
+def test_an_expired_token_is_rejected(auth_headers, active_user, db_session):
+    """
+    A token past its expiry is answered with 401, like an unknown one.
+
+    :param auth_headers: The headers carrying the user's token
+    :param active_user: The logged in user
+    :param db_session: The session used to expire the token
+    """
+    active_user.token_expires_at = datetime.now(UTC) - timedelta(seconds=1)
+    db_session.commit()
+
+    response = client.get(PROTECTED_URL, headers=auth_headers)
+
+    assert response.status_code == 401
 
 
 def test_login_opens_the_session_of_a_logged_out_user(active_user, db_session):

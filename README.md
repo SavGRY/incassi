@@ -10,8 +10,6 @@
 In the `.docker/` folder rename all the `*.example`.
 In `auth_opt.env`:
 
-- Put the required algorithm (HS256 is the preferred)
-- Put the time for the access token to expire
 - Generate a new FastAPI secret key [Here is the snippet](https://fastapi.tiangolo.com/tutorial/security/oauth2-jwt/#hash-and-verify-the-passwords)
     - `openssl rand -hex 32`
 

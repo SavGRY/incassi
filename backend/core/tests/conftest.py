@@ -1,6 +1,6 @@
 import pytest
 
-from auth.services import get_password_hash, create_access_token
+from auth.services import get_password_hash, give_token_to_user
 from core.db.database import SessionLocal
 from core.db.models import User
 
@@ -9,6 +9,11 @@ __all__ = ["test_user"]
 
 @pytest.fixture(autouse=True)
 def test_user():
+    """
+    A logged in user with a valid token, deleted on teardown.
+
+    :return: The logged in user
+    """
     # Create a database session
     db = SessionLocal()
 
@@ -17,15 +22,12 @@ def test_user():
         test_password = "testpassword123"
         hashed_password = get_password_hash(test_password)
 
-        # Generate token
-        token_data = create_access_token(data={"email": test_email})
-
         test_user = User(
             email=test_email,
             password=hashed_password,
-            token=token_data.token,
             is_active=True,
         )
+        give_token_to_user(test_user)
 
         db.add(test_user)
         db.commit()

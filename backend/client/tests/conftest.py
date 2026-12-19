@@ -1,6 +1,6 @@
 import pytest
 
-from auth.services import create_access_token, get_password_hash
+from auth.services import give_token_to_user, get_password_hash
 from core.db.database import SessionLocal
 from core.db.models import Client, User
 
@@ -36,15 +36,20 @@ def clean_test_clients(db_session):
 
 @pytest.fixture(autouse=True)
 def test_user(db_session):
+    """
+    A logged in user with a valid token, deleted on teardown.
+
+    :param db_session: The session used to create and delete the user
+    :return: The logged in user
+    """
     test_email = "client-tests@example.com"
-    token_data = create_access_token(data={"email": test_email})
 
     user = User(
         email=test_email,
         password=get_password_hash("testpassword123"),
-        token=token_data.token,
         is_active=True,
     )
+    give_token_to_user(user)
     db_session.add(user)
     db_session.commit()
     db_session.refresh(user)
