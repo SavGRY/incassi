@@ -1,7 +1,7 @@
 from datetime import datetime
 from enum import Enum
 
-from sqlalchemy import Boolean, func
+from sqlalchemy import Boolean, DateTime, func
 from sqlalchemy import Enum as SqlAlchemyEnum
 from sqlalchemy import Float, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -9,12 +9,12 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from core.db.database import Base
 
 
-class TypeOfPayment(str, Enum):
+class TypeOfPayment(str, Enum):  # noqa: UP042, switch to StrEnum is on the checklist
     check = "assegno"
     cash = "contanti"
 
 
-class TypeOfMedia(str, Enum):
+class TypeOfMedia(str, Enum):  # noqa: UP042, switch to StrEnum is on the checklist
     envelope = "busta"
     scan = "scan"
 
@@ -30,6 +30,7 @@ class User(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     password: Mapped[str] = mapped_column(String)
     token: Mapped[str] = mapped_column(String, nullable=True)
+    token_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     media: Mapped[list["Media"]] = relationship(
         "Media",

@@ -1,12 +1,10 @@
 import re
+import secrets
 from datetime import datetime, timedelta, UTC
 
-import jwt
 import bcrypt
 from passlib.context import CryptContext
 
-from auth.domain import ALGORITHM, SECRET_KEY
-from auth.schema import TokenData
 from core.db.models import User
 from fastapi import HTTPException, status
 from sqlalchemy import select
@@ -14,9 +12,12 @@ from sqlalchemy.orm import Session
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
+# ponytail: fixed lifetime, move to core/config.py settings when that exists
+TOKEN_LIFETIME = timedelta(weeks=1)
+
 __all__ = [
     "authenticate_user",
-    "create_access_token",
+    "give_token_to_user",
     "check_user_already_registered",
     "validate_email",
     "verify_password",
@@ -65,16 +66,16 @@ def authenticate_user(email: str, password: str, db: Session):
     return user
 
 
-def create_access_token(
-    data: dict, expires_delta: timedelta | None = None
-) -> TokenData:
-    to_encode: dict = data.copy()
-    if expires_delta:
-        expire = datetime.now(UTC) + expires_delta
-    else:
-        expire = datetime.now(UTC) + timedelta(minutes=15)
-    encoded_jwt = jwt.encode(payload=to_encode, key=SECRET_KEY, algorithm=ALGORITHM)
-    return TokenData(token=encoded_jwt, expire_at=expire)
+def give_token_to_user(user: User) -> None:
+    """
+    Give the user a fresh opaque token that expires after ``TOKEN_LIFETIME``.
+    Any token handed out before stops working. Nothing is committed: the
+    caller does it.
+
+    :param user: The user that receives the token
+    """
+    user.token = secrets.token_urlsafe(32)
+    user.token_expires_at = datetime.now(UTC) + TOKEN_LIFETIME
 
 
 def check_user_already_registered(email: str, db: Session):

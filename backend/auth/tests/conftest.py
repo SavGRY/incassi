@@ -1,6 +1,6 @@
 import pytest
 
-from auth.services import create_access_token, get_password_hash
+from auth.services import give_token_to_user, get_password_hash
 from core.db.database import SessionLocal
 from core.db.models import User
 
@@ -26,16 +26,21 @@ def _wipe(db_session):
 
 @pytest.fixture
 def active_user(db_session):
-    """A user already logged in: `logout` is the only thing it can do."""
+    """
+    A user already logged in, with a valid token: ``logout`` is the only
+    thing it can do. The user is deleted on teardown.
+
+    :param db_session: The session used to create and delete the user
+    :return: The logged in user
+    """
     _wipe(db_session)
-    token_data = create_access_token(data={"sub": TEST_EMAIL})
 
     user = User(
         email=TEST_EMAIL,
         password=get_password_hash(TEST_PASSWORD),
-        token=token_data.token,
         is_active=True,
     )
+    give_token_to_user(user)
     db_session.add(user)
     db_session.commit()
     db_session.refresh(user)
