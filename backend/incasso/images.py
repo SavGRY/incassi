@@ -31,7 +31,7 @@ def _detect_type(data: bytes) -> str | None:
     return None
 
 
-async def read_images(files: list[UploadFile]) -> list[tuple[str, bytes]]:
+def read_images(files: list[UploadFile]) -> list[tuple[str, bytes]]:
     r"""
     Read the uploaded images, refusing anything but a few JPEG and PNG files
 
@@ -56,7 +56,8 @@ async def read_images(files: list[UploadFile]) -> list[tuple[str, bytes]]:
     images = []
     for file in files:
         # One byte more than allowed is enough to tell the file is too large.
-        data = await file.read(MAX_IMAGE_BYTES + 1)
+        # Starlette has already spooled the upload, so a sync read is fine.
+        data = file.file.read(MAX_IMAGE_BYTES + 1)
         if len(data) > MAX_IMAGE_BYTES:
             raise HTTPException(
                 status_code=status.HTTP_413_CONTENT_TOO_LARGE,

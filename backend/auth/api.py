@@ -24,7 +24,7 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 
 @router.post(path="/register", status_code=status.HTTP_201_CREATED)
-async def register_user(payload: UserFromForm, db: Session = Depends(get_db)):
+def register_user(payload: UserFromForm, db: Session = Depends(get_db)):
     """
     Register a new, not yet active, user.
 
@@ -62,7 +62,7 @@ async def register_user(payload: UserFromForm, db: Session = Depends(get_db)):
 
 
 @router.post(path="/login")
-async def login(
+def login(
     email: Annotated[str, Form()],
     password: Annotated[str, Form()],
     db: Session = Depends(get_db),

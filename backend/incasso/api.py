@@ -33,7 +33,7 @@ router = APIRouter(
 
 
 @router.post(path="/create", status_code=status.HTTP_201_CREATED)
-async def create_incasso(
+def create_incasso(
     user: CurrentUser,
     list_of_payment: PaymentListModel = Form(...),
     list_of_images: list[UploadFile] = File(None),
@@ -51,14 +51,14 @@ async def create_incasso(
     :return: A message with the number of payments saved
     """
     # Every check on the images runs before anything is written.
-    images = await read_images(list_of_images or [])
+    images = read_images(list_of_images or [])
     payments = list_of_payment.payment_list
     services.create_incasso(db=db, user=user, payments=payments, images=images)
     return {"message": f"Incasso successfully created with {len(payments)} payments"}
 
 
 @router.get(path="/list", response_model=list[IncassoDocument])
-async def list_incasso_documents(
+def list_incasso_documents(
     user: CurrentUser,
     limit: int | None = Query(default=None, ge=1, le=100),
     db: Session = Depends(get_db),
@@ -97,7 +97,7 @@ async def list_incasso_documents(
     response_class=Response,
     responses={200: {"content": {"image/png": {}}}},
 )
-async def preview_media(
+def preview_media(
     user: CurrentUser,
     media_id: int,
     db: Session = Depends(get_db),
@@ -136,12 +136,23 @@ async def preview_media(
     response_class=FileResponse,
     response_description="The generated incasso pdf",
 )
-async def download_incasso(
+def download_incasso(
     user: CurrentUser,
     incasso_id: int,
     db: Session = Depends(get_db),
     type_of_download: str = "",
 ):
+    """
+    API that downloads the caller's documents of one type for an incasso
+
+    :param user: The current user from the request
+    :param incasso_id: The incasso whose documents are downloaded
+    :param db: The db session, defaults to Depends(get_db)
+    :param type_of_download: The type of document, as a ``TypeOfMedia`` value
+    :raise HTTPException: 404 for an unknown type, an incasso that is not the
+        caller's, or one without documents of that type
+    :return: The PDF, or a zip when there are several
+    """
     # The column stores the enum *member*, so the raw string has to be resolved
     # first: comparing the column against a bare value raises a LookupError.
     try:

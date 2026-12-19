@@ -21,7 +21,7 @@ router = APIRouter(
     status_code=status.HTTP_201_CREATED,
     response_model=ClientCreated,
 )
-async def create_client(
+def create_client(
     client_payload: Annotated[ClientFromForm, Form()], db: Session = Depends(get_db)
 ):
     """
@@ -63,7 +63,7 @@ async def create_client(
 
 
 @router.get("/list", response_model=list[ClientSchema])
-async def get_client_list(
+def get_client_list(
     db: Session = Depends(get_db),
 ):
     """
@@ -79,7 +79,7 @@ async def get_client_list(
 
 
 @router.get("/{client_code}", response_model=ClientSchema)
-async def get_client_detail(client_code: int, db: Session = Depends(get_db)):
+def get_client_detail(client_code: int, db: Session = Depends(get_db)):
     """
     API That retrieve the client matching the given `client_code`
 
@@ -100,7 +100,7 @@ async def get_client_detail(client_code: int, db: Session = Depends(get_db)):
 
 
 @router.delete("/{client_code}")
-async def delete_client(client_code: int, db: Session = Depends(get_db)):
+def delete_client(client_code: int, db: Session = Depends(get_db)):
     """
     API Delete a given client with the given `client_code`
 
@@ -128,7 +128,7 @@ async def delete_client(client_code: int, db: Session = Depends(get_db)):
 
 
 @router.put(path="/{client_code}")
-async def update_client(
+def update_client(
     client_payload: Annotated[ClientFromForm, Form()],
     client_code: int,
     db: Session = Depends(get_db),
