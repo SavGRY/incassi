@@ -128,6 +128,7 @@ def create_client(
 
 - Read every env var once, through `core/config.py` (`pydantic-settings`). A missing required var such as `SECRET_KEY` or the DB URL must stop the app at startup, never fail on the first request. Don't call `os.getenv` anywhere else.
 - Put constants that are not configuration (`API_PREFIX`, size limits) as module constants next to the code that uses them.
+- Always run a code review (if installed with the skill `code-review`) before presenting the result, let me know when you are about to do it
 
 ### Auth
 
@@ -149,6 +150,22 @@ def create_client(
 - Keep checking uploads by content, never by the client-declared type: JPEG and PNG only (`incasso/images.py`), with a count and size limit. SVG is never accepted, because WeasyPrint would fetch its external resources.
 - Templates only get data from the DB or from checked uploads. Never build a filesystem path from user input: build it from DB ids.
 - Business data (company name, address, tax codes) belongs in the DB or in settings, not hardcoded in templates.
+
+### Documentation
+- Write the documentation in rst format
+- Always write the docstring for the methods you are modifying / creating
+
+Example
+```python
+def add(x: int, y: int):
+    """
+    Function that make the sum of two numbers
+    :param x: The first number
+    :param y: The second number
+    :raise ValueError if the params are not integers
+    """
+    return x + y
+```
 
 ### Tests
 

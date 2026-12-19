@@ -1,3 +1,4 @@
+import logging
 from typing import Annotated
 
 from fastapi import APIRouter, Form
@@ -8,7 +9,7 @@ from sqlalchemy.orm import Session
 from core.db.database import get_db
 from core.deps import CurrentUser, DbSession
 from core.db.models import User
-from .schema import TokenData, UserFromForm
+from .schema import UserFromForm
 from .services import (
     authenticate_user,
     check_user_already_registered,
@@ -17,19 +18,23 @@ from .services import (
     validate_email,
 )
 
+logger = logging.getLogger(__name__)
+
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
 @router.post(path="/register", status_code=status.HTTP_201_CREATED)
 async def register_user(payload: UserFromForm, db: Session = Depends(get_db)):
     """
-    Register a new, not yet active, user and give it a token.
+    Register a new, not yet active, user.
+
+    No token is given: only login opens a session.
 
     :param payload: The email and password of the new user
     :param db: The session of the request
     :raise HTTPException: 400 if the email or password is invalid, 409 if the
         email is already registered, 500 if the user cannot be saved
-    :return: A confirmation message and the token with its expiry
+    :return: A confirmation message
     """
     validate_email(payload.email)
     check_user_already_registered(payload.email, db)
@@ -42,20 +47,18 @@ async def register_user(payload: UserFromForm, db: Session = Depends(get_db)):
             password=hashed_password,
             is_active=False,
         )
-        give_token_to_user(new_user)
         db.add(new_user)
         db.commit()
-        db.refresh(new_user)
-        return {
-            "message": f"User with email {new_user.email} has been successfully created",
-            "token_info": TokenData(
-                token=new_user.token, expire_at=new_user.token_expires_at
-            ),
-        }
-    except Exception as e:
+    except Exception:
+        db.rollback()
+        logger.exception("Could not register %s", payload.email)
         raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e)
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Could not register the user",
         )
+    return {
+        "message": f"User with email {new_user.email} has been successfully created"
+    }
 
 
 @router.post(path="/login")
