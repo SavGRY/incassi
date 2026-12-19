@@ -1,5 +1,4 @@
 from pydantic import ConfigDict, BaseModel
-from datetime import datetime
 
 
 class User(BaseModel):
@@ -33,8 +32,3 @@ class UserInDB(BaseModel):
 class Token(BaseModel):
     access_token: str
     token_type: str
-
-
-class TokenData(BaseModel):
-    token: str
-    expire_at: datetime

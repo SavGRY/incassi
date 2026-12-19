@@ -1,14 +1,19 @@
 from datetime import UTC, datetime, timedelta
 
 from auth.tests.conftest import TEST_EMAIL, TEST_PASSWORD
+from core.db.database import SessionLocal, get_db
+from core.db.models import User
 from core.domain import API_PREFIX
 from core.main import app
 from fastapi.testclient import TestClient
+from sqlalchemy import delete, select
 
 client = TestClient(app)
 
 LOGOUT_URL = f"{API_PREFIX}/auth/logout"
 LOGIN_URL = f"{API_PREFIX}/auth/login"
+REGISTER_URL = f"{API_PREFIX}/auth/register"
+REGISTER_EMAIL = "auth-register-tests@example.com"
 PROTECTED_URL = f"{API_PREFIX}/client/list"
 CREDENTIALS = {"email": TEST_EMAIL, "password": TEST_PASSWORD}
 
@@ -129,3 +134,52 @@ def test_login_with_an_unknown_email_is_rejected_like_a_wrong_password(active_us
 
     assert unknown.status_code == wrong.status_code == 401
     assert unknown.json() == wrong.json() == {"detail": "Invalid credentials"}
+
+
+def test_register_gives_no_token(db_session):
+    """
+    A user who has only registered gets no token: only login opens a session.
+
+    :param db_session: The session used to read and delete the new user
+    """
+    try:
+        response = client.post(
+            REGISTER_URL, json={"email": REGISTER_EMAIL, "password": TEST_PASSWORD}
+        )
+
+        assert response.status_code == 201
+        assert "token_info" not in response.json()
+        user = db_session.scalar(select(User).where(User.email == REGISTER_EMAIL))
+        assert user.token is None
+    finally:
+        db_session.execute(delete(User).where(User.email == REGISTER_EMAIL))
+        db_session.commit()
+
+
+def test_register_hides_internal_errors():
+    """
+    A failure while saving the user answers 500 with a short message, never the
+    exception text.
+    """
+
+    def broken_commit():
+        raise RuntimeError("secret internals")
+
+    def broken_db():
+        db = SessionLocal()
+        db.commit = broken_commit
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = broken_db
+    try:
+        response = client.post(
+            REGISTER_URL, json={"email": REGISTER_EMAIL, "password": TEST_PASSWORD}
+        )
+    finally:
+        app.dependency_overrides.pop(get_db)
+
+    assert response.status_code == 500
+    assert "secret internals" not in response.text
