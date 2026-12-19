@@ -304,6 +304,7 @@ dist
 
 *.ini
 *.toml
+!backend/ruff.toml
 
 # docker and compose
 compose*.y*ml
