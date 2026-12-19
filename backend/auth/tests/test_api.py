@@ -7,6 +7,7 @@ client = TestClient(app)
 
 LOGOUT_URL = f"{API_PREFIX}/auth/logout"
 LOGIN_URL = f"{API_PREFIX}/auth/login"
+PROTECTED_URL = f"{API_PREFIX}/client/list"
 CREDENTIALS = {"email": TEST_EMAIL, "password": TEST_PASSWORD}
 
 
@@ -74,10 +75,14 @@ def test_login_issues_a_fresh_token_and_revokes_the_old_one(active_user, db_sess
     db_session.refresh(active_user)
     assert active_user.token == new_token
     assert (
-        client.get("/", headers={"Authorization": f"Token {old_token}"}).status_code
+        client.get(
+            PROTECTED_URL, headers={"Authorization": f"Token {old_token}"}
+        ).status_code
         == 401
     )
     assert (
-        client.get("/", headers={"Authorization": f"Token {new_token}"}).status_code
+        client.get(
+            PROTECTED_URL, headers={"Authorization": f"Token {new_token}"}
+        ).status_code
         == 200
     )

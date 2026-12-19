@@ -1,13 +1,13 @@
 import secrets
 from typing import Annotated
 
-from fastapi import APIRouter, Form, Request
+from fastapi import APIRouter, Form
 from fastapi import Depends, HTTPException
 from fastapi import status
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from core.db.database import get_db
+from core.deps import CurrentUser, DbSession
 from core.db.models import User
 from .schema import TokenData, UserFromForm
 from .services import (
@@ -24,7 +24,7 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 @router.post(path="/register", status_code=status.HTTP_201_CREATED)
 async def register_user(payload: UserFromForm, db: Session = Depends(get_db)):
     validate_email(payload.email)
-    check_user_already_registered(payload.email)
+    check_user_already_registered(payload.email, db)
 
     # Never put the password in the token payload: a JWT is signed, not encrypted,
     # so anyone able to read it could base64-decode the credentials.
@@ -80,22 +80,11 @@ async def login(
 
 
 @router.post(path="/logout", status_code=status.HTTP_204_NO_CONTENT)
-async def logout(request: Request, db: Session = Depends(get_db)) -> None:
+def logout(user: CurrentUser, db: DbSession) -> None:
     """Close the session of the user owning the `Authorization` token.
 
     The token travels in the header, never in the query string: a URL ends up
     in access logs, proxies and browser history, so a token put there leaks.
-    `create_login_middleware` already rejected a missing, malformed or unknown
-    token, but it loaded the user through its own session: we read the row
-    again here so the update belongs to this request's transaction.
     """
-    token = request.headers["Authorization"].removeprefix("Token ")
-    user = db.scalar(select(User).where(User.token == token))
-    if not user:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid token. Please login again.",
-        )
-
     user.is_active = False
     db.commit()
