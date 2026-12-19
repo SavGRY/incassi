@@ -129,6 +129,7 @@ def create_client(
 - Read every env var once, through `core/config.py` (`pydantic-settings`). A missing required var such as `SECRET_KEY` or the DB URL must stop the app at startup, never fail on the first request. Don't call `os.getenv` anywhere else.
 - Put constants that are not configuration (`API_PREFIX`, size limits) as module constants next to the code that uses them.
 - Always run a code review (if installed with the skill `code-review`) before presenting the result, let me know when you are about to do it
+- Add logs wherever it's more convenient
 
 ### Auth
 

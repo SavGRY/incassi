@@ -1,7 +1,6 @@
 import io
 import os
 import zipfile
-from datetime import datetime
 
 from fastapi import (
     APIRouter,
@@ -19,12 +18,11 @@ from starlette.responses import FileResponse, Response
 
 from core.db.database import get_db
 from core.deps import CurrentUser, get_current_user
-from core.db.models import Incasso, Client, Payment, Media, User, TypeOfMedia
+from core.db.models import Incasso, Media, TypeOfMedia
+from incasso import services
 from incasso.images import read_images
-from incasso.pdf import generate_incasso_pdf, generate_riepilogo_pdf
 from incasso.schema import IncassoDocument, PaymentListModel
 
-PDF_BASE_PATH = "./generated"
 # 72 dpi times this: an A4 page becomes about 300x420 px, sharp on a card.
 PREVIEW_SCALE = 0.5
 router = APIRouter(
@@ -41,112 +39,22 @@ async def create_incasso(
     list_of_images: list[UploadFile] = File(None),
     db: Session = Depends(get_db),
 ):
-    # Every check runs before the first row is written.
+    """
+    API that saves an incasso with its payments and generates its documents
+
+    :param user: The current user from the request
+    :param list_of_payment: The payments, as a JSON form field
+    :param list_of_images: The photos or scans of the receipts and cheques
+    :param db: The db session, defaults to Depends(get_db)
+    :raise HTTPException: 404 for an unknown client, 413/422 for a bad image,
+        500 when the documents cannot be generated
+    :return: A message with the number of payments saved
+    """
+    # Every check on the images runs before anything is written.
     images = await read_images(list_of_images or [])
-
-    payment_to_add = []
-    # mapping of client code and related client in db
-    clients_from_db = {client.code for client in db.query(Client).all()}
-
-    for payment in list_of_payment.payment_list:
-        if payment.client_code not in clients_from_db:
-            raise HTTPException(
-                status_code=404,
-                detail=f"Client with code {payment.client_code} not found",
-            )
-        new_payment = Payment(
-            type_of_payment=payment.type_of_payment.value,
-            amount=payment.amount,
-            client_code=payment.client_code,
-        )
-        payment_to_add.append(new_payment)
-
-    db.add_all(payment_to_add)
-    db.commit()
-
-    incasso = Incasso(
-        user_id=user.id,
-        creation_date=datetime.now(),
-        payments=payment_to_add,
-    )
-    db.add(incasso)
-    db.commit()
-    db.refresh(incasso)
-
-    for p in payment_to_add:
-        p.incasso_id = incasso.id
-        db.commit()
-        db.refresh(p)
-
-    # creates the media object and assign it the correct path/filename
-    # this is only the "busta" with the recap
-    # later it should also have the payments paper copies
-    media_busta = create_media(
-        user=user, incasso=incasso, type_of_media=TypeOfMedia.envelope, db=db
-    )
-
-    incasso_creation_date = incasso.creation_date.strftime("%Y-%m-%d")
-
-    if not os.path.exists(PDF_BASE_PATH):
-        os.mkdir(PDF_BASE_PATH)
-    if not os.path.exists(f"{PDF_BASE_PATH}/busta"):
-        os.mkdir(f"{PDF_BASE_PATH}/busta")
-    if not os.path.exists(f"{PDF_BASE_PATH}/riepilogo"):
-        os.mkdir(f"{PDF_BASE_PATH}/riepilogo")
-
-    media_busta.pdf_path = (
-        f"{PDF_BASE_PATH}/busta/incasso_{incasso.id}_{incasso_creation_date}.pdf"
-    )
-
-    incasso_pdf = generate_incasso_pdf(incasso=incasso)
-    generated_media: list[Media] = [media_busta]
-
-    if images:
-        media_riepilogo = create_media(
-            user=user, incasso=incasso, type_of_media=TypeOfMedia.scan, db=db
-        )
-        media_riepilogo.type_of_media = TypeOfMedia.scan
-        pdf_path = f"{PDF_BASE_PATH}/riepilogo/incasso_{incasso.id}_{incasso_creation_date}.pdf"
-        media_riepilogo.pdf_path = pdf_path
-
-        try:
-            riepilogo_pdf = generate_riepilogo_pdf(images)
-        except Exception as e:
-            raise HTTPException(500, e)
-        else:
-            riepilogo_pdf.write_pdf(target=media_riepilogo.pdf_path)
-            generated_media.append(media_riepilogo)
-
-    incasso_pdf.write_pdf(target=media_busta.pdf_path)
-
-    incasso.media = generated_media
-    db.add_all(generated_media)
-    db.commit()
-
-    return {
-        "message": f"Incasso successfully created with {len(payment_to_add)} payments"
-    }
-
-
-def create_media(
-    user: User,
-    incasso: Incasso,
-    type_of_media: TypeOfMedia,
-    db: Session = Depends(get_db),
-) -> Media:
-    today = datetime.today()
-    # create the media
-    media = Media(
-        creation_date=today,
-        pdf_path="",
-        type_of_media=type_of_media,
-        user=user,
-        incasso=incasso,
-    )
-    db.add(media)
-    db.commit()
-    db.refresh(media)
-    return media
+    payments = list_of_payment.payment_list
+    services.create_incasso(db=db, user=user, payments=payments, images=images)
+    return {"message": f"Incasso successfully created with {len(payments)} payments"}
 
 
 @router.get(path="/list", response_model=list[IncassoDocument])
