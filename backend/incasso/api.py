@@ -27,13 +27,13 @@ from incasso.schema import IncassoDocument, PaymentListModel
 # 72 dpi times this: an A4 page becomes about 300x420 px, sharp on a card.
 PREVIEW_SCALE = 0.5
 router = APIRouter(
-    prefix="/incasso",
+    prefix="/incassi",
     tags=["incasso"],
     dependencies=[Depends(get_current_user)],
 )
 
 
-@router.post(path="/create", status_code=status.HTTP_201_CREATED)
+@router.post(path="", status_code=status.HTTP_201_CREATED)
 def create_incasso(
     user: CurrentUser,
     list_of_payment: PaymentListModel = Form(...),
@@ -58,7 +58,7 @@ def create_incasso(
     return {"message": f"Incasso successfully created with {len(payments)} payments"}
 
 
-@router.get(path="/list", response_model=list[IncassoDocument])
+@router.get(path="/documents", response_model=list[IncassoDocument])
 def list_incasso_documents(
     user: CurrentUser,
     limit: int | None = Query(default=None, ge=1, le=100),
@@ -94,7 +94,7 @@ def list_incasso_documents(
 
 
 @router.get(
-    path="/preview/{media_id}",
+    path="/documents/{media_id}/preview",
     response_class=Response,
     responses={200: {"content": {"image/png": {}}}},
 )
@@ -133,7 +133,7 @@ def preview_media(
 
 
 @router.get(
-    path="/download-incasso/{incasso_id}",
+    path="/{incasso_id}/documents",
     status_code=status.HTTP_200_OK,
     response_class=FileResponse,
     response_description="The generated incasso pdf",

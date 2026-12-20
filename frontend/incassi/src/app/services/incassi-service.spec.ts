@@ -5,7 +5,7 @@ import type {Client} from '../models/Client';
 import {type NewIncasso, TipoPagamentoEnum} from '../models/incasso';
 import {IncassiService} from './incassi-service';
 
-const CREATE_URL = 'http://localhost:8000/api/v1/incasso/create';
+const CREATE_URL = 'http://localhost:8000/api/v1/incassi';
 
 const ROSSI: Client = {code: 12, name: 'Rossi S.r.l.', address: null, city: 'Milano', province: 'MI'};
 

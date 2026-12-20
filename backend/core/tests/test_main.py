@@ -4,7 +4,7 @@ from fastapi.testclient import TestClient
 
 client = TestClient(app)
 
-PROTECTED_URL = f"{API_PREFIX}/client/list"
+PROTECTED_URL = f"{API_PREFIX}/clients"
 
 
 def test_missing_token_is_rejected():

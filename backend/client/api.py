@@ -12,12 +12,12 @@ from client.schema import (
 from fastapi import status, HTTPException
 
 router = APIRouter(
-    prefix="/client", tags=["client"], dependencies=[Depends(get_current_user)]
+    prefix="/clients", tags=["client"], dependencies=[Depends(get_current_user)]
 )
 
 
 @router.post(
-    path="/create",
+    path="",
     status_code=status.HTTP_201_CREATED,
     response_model=ClientCreated,
 )
@@ -62,7 +62,7 @@ def create_client(
     return {"message": "Client successfully created", "data": new_client}
 
 
-@router.get("/list", response_model=list[ClientSchema])
+@router.get("", response_model=list[ClientSchema])
 def get_client_list(
     db: Session = Depends(get_db),
 ):

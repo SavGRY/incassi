@@ -14,7 +14,7 @@ LOGOUT_URL = f"{API_PREFIX}/auth/logout"
 LOGIN_URL = f"{API_PREFIX}/auth/login"
 REGISTER_URL = f"{API_PREFIX}/auth/register"
 REGISTER_EMAIL = "auth-register-tests@example.com"
-PROTECTED_URL = f"{API_PREFIX}/client/list"
+PROTECTED_URL = f"{API_PREFIX}/clients"
 CREDENTIALS = {"email": TEST_EMAIL, "password": TEST_PASSWORD}
 
 

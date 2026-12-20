@@ -9,7 +9,7 @@ import {saveFile} from '../shared/utils';
 export class DocumentService {
   private readonly http = inject(HttpClient);
 
-  private readonly API_URL = `${environment.apiUrl}/incasso`;
+  private readonly API_URL = `${environment.apiUrl}/incassi`;
 
   /**
    * The user's documents, newest first, `limit` of them when given.
@@ -19,7 +19,7 @@ export class DocumentService {
    */
   getDocuments(limit?: number): Signal<IncassiDocument[]> {
     const response = httpResource<IncassiDocument[]>(
-      () => ({url: `${this.API_URL}/list`, params: limit ? {limit} : undefined}),
+      () => ({url: `${this.API_URL}/documents`, params: limit ? {limit} : undefined}),
       {
         defaultValue: [],
       }
@@ -34,14 +34,14 @@ export class DocumentService {
    * Call it from a component field: it needs an injection context.
    */
   getPreview(mediaId: () => number): HttpResourceRef<Blob | undefined> {
-    return httpResource.blob(() => `${this.API_URL}/preview/${mediaId()}`);
+    return httpResource.blob(() => `${this.API_URL}/documents/${mediaId()}/preview`);
   }
 
   /** Saves the PDF of `document` on the device. */
   download(document: IncassiDocument): Observable<void> {
     const name = document.type_of_media === 'scan' ? 'riepilogo' : 'busta';
     return this.http
-      .get(`${this.API_URL}/download-incasso/${document.incasso_id}`, {
+      .get(`${this.API_URL}/${document.incasso_id}/documents`, {
         params: {type_of_download: document.type_of_media},
         responseType: 'blob',
       })
