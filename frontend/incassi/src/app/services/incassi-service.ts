@@ -1,12 +1,13 @@
 import {HttpClient} from '@angular/common/http';
 import {Injectable, inject} from '@angular/core';
 import {firstValueFrom} from 'rxjs';
+import {environment} from '../../environments/environment';
 import {type NewIncasso, type TipoPagamento, TipoPagamentoEnum} from '../models/incasso';
 
 @Injectable({providedIn: 'root'})
 export class IncassiService {
   private readonly http = inject(HttpClient);
-  private readonly API_URL = 'http://localhost:8000/api/v1/incasso';
+  private readonly API_URL = `${environment.apiUrl}/incasso`;
 
   /** The backend names the payment types in English. */
   private readonly PAYMENT_TYPES: Record<TipoPagamento, string> = {
