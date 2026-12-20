@@ -2,6 +2,7 @@ import json
 import os
 from datetime import datetime
 
+import pytest
 from fastapi.testclient import TestClient
 
 from core.db.models import (
@@ -215,6 +216,18 @@ def test_create_incasso_refuses_an_empty_payment_list(
     auth_headers, db_session, test_user
 ):
     response = client.post(CREATE_URL, data=payment_form(), headers=auth_headers)
+
+    assert response.status_code == 422
+    assert_nothing_saved(db_session, test_user)
+
+
+@pytest.mark.parametrize("amount", [0, -10, float("nan"), float("inf"), "nan", "inf"])
+def test_create_incasso_refuses_an_amount_that_is_not_money(
+    auth_headers, db_session, test_user, amount
+):
+    response = client.post(
+        CREATE_URL, data=payment_form(a_payment(amount=amount)), headers=auth_headers
+    )
 
     assert response.status_code == 422
     assert_nothing_saved(db_session, test_user)

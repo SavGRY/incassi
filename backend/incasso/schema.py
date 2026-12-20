@@ -8,7 +8,7 @@ from pydantic_core import from_json
 from core.db.models import TypeOfMedia
 
 
-class TypeOfPaymentEnum(str, Enum):
+class TypeOfPaymentEnum(str, Enum):  # noqa: UP042, switch to StrEnum is on the checklist
     check: str = "check"
     cash: str = "cash"
 
@@ -33,9 +33,19 @@ class JsonStringModel(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def convert_json_string_into_dictionary(cls, data: Any) -> Any:
+        """
+        Parse the form field as JSON before the fields are validated
+
+        :param data: The raw form field, or data already parsed
+        :raise ValueError: When the string is not valid JSON, NaN and
+            Infinity included
+        :return: The parsed data, or ``data`` itself when not a string
+        """
         if isinstance(data, str):
             try:
-                return from_json(data)
+                # NaN and Infinity are not money, and the 422 that echoes
+                # them could not be written as JSON.
+                return from_json(data, allow_inf_nan=False)
             except ValueError as e:
                 raise ValueError("Input should be a valid JSON string") from e
         return data
@@ -44,7 +54,8 @@ class JsonStringModel(BaseModel):
 class PaymentFromForm(BaseModel):
     client_code: int
     type_of_payment: TypeOfPaymentEnum
-    amount: float
+    # Also refuses "nan" and "inf" sent as strings, which lax mode would parse.
+    amount: float = Field(gt=0, allow_inf_nan=False)
 
     model_config = ConfigDict(from_attributes=True)
 
