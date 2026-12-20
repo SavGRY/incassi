@@ -1,6 +1,7 @@
 import {HttpClient, type HttpResourceRef, httpResource} from '@angular/common/http';
 import {computed, Injectable, inject, type Signal} from '@angular/core';
 import {map, type Observable} from 'rxjs';
+import {environment} from '../../environments/environment';
 import type {IncassiDocument} from '../models/document';
 import {saveFile} from '../shared/utils';
 
@@ -8,7 +9,7 @@ import {saveFile} from '../shared/utils';
 export class DocumentService {
   private readonly http = inject(HttpClient);
 
-  private readonly API_URL = 'http://localhost:8000/api/v1/incasso';
+  private readonly API_URL = `${environment.apiUrl}/incasso`;
 
   /**
    * The user's documents, newest first, `limit` of them when given.

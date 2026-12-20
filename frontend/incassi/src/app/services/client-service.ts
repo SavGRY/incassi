@@ -1,12 +1,13 @@
 import {HttpClient, httpResource} from '@angular/common/http';
 import {computed, Injectable, inject, signal} from '@angular/core';
 import {firstValueFrom} from 'rxjs';
+import {environment} from '../../environments/environment';
 import {Client, ClientCreated, NewClient} from '../models/Client';
 
 @Injectable({providedIn: 'root'})
 export class ClientService {
   private readonly http = inject(HttpClient);
-  private readonly API_URL = 'http://localhost:8000/api/v1/client';
+  private readonly API_URL = `${environment.apiUrl}/client`;
 
   /**
    * Flipped by the first consumer that needs the catalogue. Until then the

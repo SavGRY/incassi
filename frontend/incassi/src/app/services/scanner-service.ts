@@ -2,13 +2,14 @@ import {HttpClient} from '@angular/common/http';
 import {computed, Injectable, inject, type ResourceRef, signal} from '@angular/core';
 import {rxResource, toObservable} from '@angular/core/rxjs-interop';
 import {catchError, distinctUntilChanged, EMPTY, map, type Observable, of, repeat, switchMap, timer} from 'rxjs';
+import {environment} from '../../environments/environment';
 import {type ScannerAvailability, ScannerResponse, ScannerStatusEnum} from '../models/Scanner';
 import {hasHttpStatus, retryDelay, SCANNER_RECHECK_INTERVAL_MS} from '../shared/utils';
 
 @Injectable({providedIn: 'root'})
 export class ScannerService {
   private readonly http = inject(HttpClient);
-  private readonly API_URL = 'http://localhost:8000/api/v1/scanner';
+  private readonly API_URL = `${environment.apiUrl}/scanner`;
 
   /**
    * Answers that another attempt cannot change: the session is gone (401) or

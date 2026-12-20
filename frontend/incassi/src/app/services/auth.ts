@@ -2,6 +2,7 @@ import {isPlatformBrowser} from '@angular/common';
 import {HttpClient, HttpHeaders} from '@angular/common/http';
 import {Injectable, inject, PLATFORM_ID, signal} from '@angular/core';
 import {Observable} from 'rxjs';
+import {environment} from '../../environments/environment';
 import {LoginResponse} from '../models/Auth';
 
 const TOKEN_KEY = 'token';
@@ -13,7 +14,7 @@ export class Auth {
   private readonly http: HttpClient = inject(HttpClient);
   private readonly platformId = inject(PLATFORM_ID);
   private readonly isBrowser: boolean = isPlatformBrowser(this.platformId);
-  private readonly API_URL: string = 'http://localhost:8000/api/v1/auth';
+  private readonly API_URL: string = `${environment.apiUrl}/auth`;
   private readonly httpOptions: HttpHeaders = new HttpHeaders({
     'Content-Type': 'application/x-www-form-urlencoded',
   });
