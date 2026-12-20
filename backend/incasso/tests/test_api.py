@@ -4,7 +4,15 @@ from datetime import datetime
 
 from fastapi.testclient import TestClient
 
-from core.db.models import Incasso, Media, Payment, TypeOfMedia, User
+from core.db.models import (
+    Client,
+    Incasso,
+    Media,
+    Payment,
+    TypeOfMedia,
+    TypeOfPayment,
+    User,
+)
 from core.domain import API_PREFIX
 from core.main import app
 from incasso.images import MAX_IMAGE_BYTES, MAX_IMAGES
@@ -84,6 +92,42 @@ def test_envelope_prints_the_payment_type_in_italian(auth_headers, monkeypatch):
     assert response.status_code == 201
     assert "contanti" in html[0]
     assert "assegno" in html[0]
+
+
+def test_envelope_groups_the_payments_by_client_and_type():
+    rossi = Client(code=1, name="rossi")
+    bianchi = Client(code=2, name="bianchi")
+    payments = [
+        Payment(
+            client_code=1, client=rossi, type_of_payment=TypeOfPayment.cash, amount=50
+        ),
+        Payment(
+            client_code=2,
+            client=bianchi,
+            type_of_payment=TypeOfPayment.check,
+            amount=30,
+        ),
+        Payment(
+            client_code=1, client=rossi, type_of_payment=TypeOfPayment.cash, amount=50
+        ),
+        Payment(
+            client_code=1, client=rossi, type_of_payment=TypeOfPayment.check, amount=50
+        ),
+    ]
+    incasso = Incasso(creation_date=datetime(2026, 12, 20), payments=payments)
+
+    # HTML collapses whitespace, and so does the check.
+    html = " ".join(_get_html_for_envelope(incasso).split())
+
+    assert html.count("<li>") == 3
+    assert (
+        "<span>Rossi</span> <span>contanti</span> <span> 2 &times; &#8364; 50.00"
+        in html
+    )
+    assert "<span>Rossi</span> <span>assegno</span> <span> &#8364; 50.00" in html
+    assert "<span>Bianchi</span> <span>assegno</span> <span> &#8364; 30.00" in html
+    # Rossi (code 1) first, both lines together, though Bianchi paid between.
+    assert html.index("<span>Rossi</span> <span>assegno") < html.index("Bianchi")
 
 
 def test_create_incasso_refuses_an_unknown_client(auth_headers, db_session, test_user):

@@ -47,11 +47,19 @@
   </section>
   <section class='date'>Incassi del {{ incasso.creation_date.strftime("%d-%m-%Y") }}</section>
   <ul>
-    {% for payment in incasso.payments %}
+    {% for (client, kind), counts in lines.items() %}
       <li>
-        <span>{{ payment.client.name | capitalize }}</span>
-        <span>{{ payment.type_of_payment | lower }}</span>
-        <span>&#8364 {{ payment.amount }}</span>
+        <span>{{ client.name | capitalize }}</span>
+        <span>{{ kind }}</span>
+        {% for amount, count in counts.items() %}
+          <span>
+              {% if count > 1 %}
+                  {{ count }} &times;
+              {% endif %}&#8364;
+              {{ "%.2f" | format(amount) }}
+          </span>
+            {% if not loop.last %},{% endif %}
+        {% endfor %}
       </li>
     {% endfor %}
   </ul>

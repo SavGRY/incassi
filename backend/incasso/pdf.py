@@ -1,10 +1,12 @@
 import base64
+from collections import Counter, defaultdict
 from datetime import datetime
+from operator import attrgetter
 
 from jinja2 import Environment, PackageLoader, Template
 from weasyprint import HTML
 
-from core.db.models import Incasso
+from core.db.models import Client, Incasso, Payment
 
 __all__ = [
     "generate_incasso_pdf",
@@ -17,10 +19,44 @@ def _load_template(template_name: str) -> Template:
     return env.get_template(template_name)
 
 
+def _group_by_client(payments: list[Payment]) -> dict[tuple[Client, str], Counter]:
+    """
+    Group the payments of an envelope by client and payment type, counting
+    the payments of the same amount, so each client and type takes one line
+
+    :param payments: The payments of the incasso, with their client loaded
+    :return: For each ``(client, payment type)``, ordered by client code,
+        how many payments there are of each amount
+
+    Example: Rossi pays 50 € cash twice and a 30 € cheque, Bianchi pays
+    20 € cash:
+    >>>
+    >>> {
+    >>>     (<Client Rossi>, "contanti"): Counter({50.0: 2}),
+    >>>     (<Client Rossi>, "assegno"): Counter({30.0: 1}),
+    >>>     (<Client Bianchi>, "contanti"): Counter({20.0: 1}),
+    >>> }
+    >>>
+    and the envelope prints "Rossi contanti 2 × € 50.00" and, on a new line,
+    "Rossi assegno € 30.00".
+    """
+    lines = defaultdict(Counter)
+    # Sorted by client, so the lines of a client sit next to each other.
+    for p in sorted(payments, key=attrgetter("client_code")):
+        lines[(p.client, p.type_of_payment.value)][p.amount] += 1
+    return lines
+
+
 def _get_html_for_envelope(incasso: Incasso) -> str:
-    # env = Environment(loader=PackageLoader("incasso", "templates"))
+    """
+    Render the envelope of an incasso, with one line per client and payment
+    type
+
+    :param incasso: The incasso, with its payments and their clients
+    :return: The HTML of the envelope
+    """
     template = _load_template("busta.j2")
-    ctx = {"incasso": incasso}
+    ctx = {"incasso": incasso, "lines": _group_by_client(incasso.payments)}
     return template.render(**ctx)
 
 
