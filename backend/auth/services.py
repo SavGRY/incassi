@@ -3,16 +3,12 @@ import secrets
 from datetime import datetime, timedelta, UTC
 
 import bcrypt
-from passlib.context import CryptContext
 
 from core.db.models import User
 from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-
-# ponytail: fixed lifetime, move to core/config.py settings when that exists
 TOKEN_LIFETIME = timedelta(weeks=1)
 
 __all__ = [
