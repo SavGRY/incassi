@@ -130,6 +130,19 @@ def test_envelope_groups_the_payments_by_client_and_type():
     assert html.index("<span>Rossi</span> <span>assegno") < html.index("Bianchi")
 
 
+def test_envelope_escapes_the_client_name():
+    evil = Client(code=1, name='<img src="http://example.com/x">')
+    payment = Payment(
+        client_code=1, client=evil, type_of_payment=TypeOfPayment.cash, amount=1
+    )
+    incasso = Incasso(creation_date=datetime(2026, 12, 20), payments=[payment])
+
+    html = _get_html_for_envelope(incasso)
+
+    assert "<img" not in html
+    assert "&lt;img" in html
+
+
 def test_create_incasso_refuses_an_unknown_client(auth_headers, db_session, test_user):
     response = client.post(
         CREATE_URL,

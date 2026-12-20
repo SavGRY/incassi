@@ -15,7 +15,14 @@ __all__ = [
 
 
 def _load_template(template_name: str) -> Template:
-    env = Environment(loader=PackageLoader("incasso", "templates"))
+    """
+    Load a PDF template, escaping every value it prints: a client name with
+    HTML in it must stay text, or WeasyPrint would fetch what it points to
+
+    :param template_name: The file name in ``incasso/templates``
+    :return: The template, ready to render
+    """
+    env = Environment(loader=PackageLoader("incasso", "templates"), autoescape=True)
     return env.get_template(template_name)
 
 
