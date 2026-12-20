@@ -1,9 +1,13 @@
+import io
 import json
 import os
 from datetime import datetime
 
+import pypdfium2
+import pypdfium2.raw as pdfium_c
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 from sqlalchemy import select
 
 from core.db.models import (
@@ -22,6 +26,7 @@ from incasso.pdf import (
     _get_html_for_envelope,
     _get_html_for_riepologo,
     generate_incasso_pdf,
+    generate_riepilogo_pdf,
 )
 from incasso.tests.conftest import TEST_CLIENT_CODE
 
@@ -283,6 +288,49 @@ def test_summary_uses_the_detected_image_type():
     html = _get_html_for_riepologo([("image/png", PNG_BYTES)])
 
     assert "data:image/png;base64," in html
+
+
+def a_jpeg(width: int, height: int) -> tuple[str, bytes]:
+    buffer = io.BytesIO()
+    Image.new("RGB", (width, height), "red").save(buffer, "JPEG")
+    return ("image/jpeg", buffer.getvalue())
+
+
+def images_per_page(images: list[tuple[str, bytes]]) -> list[int]:
+    """How many images each page of the summary shows whole, none cut off"""
+    pdf = pypdfium2.PdfDocument(generate_riepilogo_pdf(images).write_pdf())
+    counts = []
+    for page in pdf:
+        width, height = page.get_size()
+        boxes = [
+            image.get_bounds()
+            for image in page.get_objects(filter=[pdfium_c.FPDF_PAGEOBJ_IMAGE])
+        ]
+        counts.append(
+            sum(
+                0 <= left and right <= width and 0 <= bottom and top <= height
+                for left, bottom, right, top in boxes
+            )
+        )
+    return counts
+
+
+@pytest.mark.parametrize(
+    ("images", "per_page"),
+    [
+        ([a_jpeg(1000, 1600)], 3),
+        ([a_jpeg(1000, 1600)] * 7, 3),
+        ([a_jpeg(1600, 700)] * 4, 4),
+        ([a_jpeg(1600, 700)] * 8, 4),
+    ],
+    ids=["one receipt", "seven receipts", "four cheques", "eight cheques"],
+)
+def test_summary_shows_every_image_and_no_blank_page(images, per_page):
+    counts = images_per_page(images)
+
+    assert sum(counts) == len(images)
+    assert all(counts)
+    assert max(counts) <= per_page
 
 
 def assert_nothing_saved(db_session, test_user) -> None:

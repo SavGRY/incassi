@@ -34,14 +34,16 @@
             font-size: 1.5rem;
             text-align: center;
         }
-        #images {
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            gap: .5rem;
-        }
+        /* Block layout, not flex: WeasyPrint cannot split a flex box across
+           pages, and the images that do not fit are cut off. The flow breaks
+           the pages by itself. An A4 page leaves 277mm inside the margins:
+           85mm fits the 3 receipts a page takes (2 under the header on the
+           first one). */
         #images > img {
+            display: block;
+            margin: 0 auto .5rem;
             max-width: 100%;
+            max-height: 85mm;
         }
         @page {
             @top-center {
@@ -76,9 +78,6 @@
 <section id='images'>
     {% for uri in uri_list %}
         <img src='{{ uri }}' alt='Uploaded Image {{ loop.index }}'>
-        {% if loop.index % 4 == 0 %}
-            <p style='page-break-before: always'></p>
-        {% endif %}
     {% endfor %}
 </section>
 </body>
