@@ -1,5 +1,6 @@
 from typing import Annotated
 from fastapi import APIRouter, Depends, Form
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from core.db.database import get_db
 from core.deps import get_current_user
@@ -35,7 +36,7 @@ def create_client(
     """
     # `code` is the primary key, so a duplicate is a conflict the user can fix
     # by picking another code, not an internal error.
-    already_exists = db.query(Client).filter(Client.code == client_payload.code).first()
+    already_exists = db.get(Client, client_payload.code)
     if already_exists:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -75,7 +76,7 @@ def get_client_list(
     :param db: The db session, defaults to Depends(get_db)
     :return: The list of clients, empty when there is none
     """
-    return list(db.query(Client).all())
+    return list(db.scalars(select(Client)))
 
 
 @router.get("/{client_code}", response_model=ClientSchema)
@@ -90,7 +91,7 @@ def get_client_detail(client_code: int, db: Session = Depends(get_db)):
     :return: The given Client or JSONResponse if ther's none
     :rtype: ClientSchema | JSONResponse
     """
-    client_detail = db.query(Client).filter(Client.code == client_code).first()
+    client_detail = db.get(Client, client_code)
     if not client_detail:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -116,7 +117,7 @@ def delete_client(client_code: int, db: Session = Depends(get_db)):
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="client_id not found, Please provide a client_id",
         )
-    client = db.query(Client).filter(Client.code == client_code).first()
+    client = db.get(Client, client_code)
     if not client:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -146,7 +147,7 @@ def update_client(
     :return: _description_
     :rtype: _type_
     """
-    client = db.query(Client).filter(Client.code == client_code).first()
+    client = db.get(Client, client_code)
     if not client:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

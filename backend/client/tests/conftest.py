@@ -1,4 +1,5 @@
 import pytest
+from sqlalchemy import delete
 
 from auth.services import give_token_to_user, get_password_hash
 from core.db.database import SessionLocal
@@ -23,10 +24,12 @@ def db_session():
 @pytest.fixture(autouse=True)
 def clean_test_clients(db_session):
     def wipe():
-        db_session.query(Client).filter(
-            Client.code >= TEST_CODE_RANGE.start,
-            Client.code < TEST_CODE_RANGE.stop,
-        ).delete()
+        db_session.execute(
+            delete(Client).where(
+                Client.code >= TEST_CODE_RANGE.start,
+                Client.code < TEST_CODE_RANGE.stop,
+            )
+        )
         db_session.commit()
 
     wipe()
@@ -56,7 +59,7 @@ def test_user(db_session):
 
     yield user
 
-    db_session.query(User).filter(User.email == test_email).delete()
+    db_session.execute(delete(User).where(User.email == test_email))
     db_session.commit()
 
 
