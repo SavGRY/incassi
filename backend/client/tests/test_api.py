@@ -1,6 +1,7 @@
 from core.db.database import get_db
 from core.deps import get_current_user
 from core.db.models import Client
+from sqlalchemy import select
 from core.domain import API_PREFIX
 from core.main import app
 from fastapi.testclient import TestClient
@@ -31,7 +32,9 @@ def test_create_client_persists_the_client(auth_headers, db_session):
     assert response.status_code == 201
     assert response.json()["data"] == VALID_PAYLOAD
 
-    saved = db_session.query(Client).filter(Client.code == VALID_PAYLOAD["code"]).one()
+    saved = db_session.scalars(
+        select(Client).where(Client.code == VALID_PAYLOAD["code"])
+    ).one()
     assert saved.name == "Bianchi S.p.A."
     assert saved.city == "Milano"
     assert saved.province == "MI"
@@ -43,7 +46,9 @@ def test_create_client_accepts_an_empty_address(auth_headers, db_session):
     response = client.post(CREATE_URL, data=payload, headers=auth_headers)
 
     assert response.status_code == 201
-    saved = db_session.query(Client).filter(Client.code == payload["code"]).one()
+    saved = db_session.scalars(
+        select(Client).where(Client.code == payload["code"])
+    ).one()
     assert saved.address is None
 
 
@@ -53,7 +58,9 @@ def test_create_client_uppercases_the_province(auth_headers, db_session):
     response = client.post(CREATE_URL, data=payload, headers=auth_headers)
 
     assert response.status_code == 201
-    saved = db_session.query(Client).filter(Client.code == payload["code"]).one()
+    saved = db_session.scalars(
+        select(Client).where(Client.code == payload["code"])
+    ).one()
     assert saved.province == "MI"
 
 
@@ -134,13 +141,9 @@ def test_list_returns_an_empty_list_when_there_is_no_client(test_user):
     # this endpoint to fill the autocomplete before any client exists. The db
     # dependency is faked rather than emptied: the dev database is shared and
     # `client.code` is referenced by `payment.client_code`.
-    class EmptyQuery:
-        def all(self):
-            return []
-
     class EmptySession:
-        def query(self, _model):
-            return EmptyQuery()
+        def scalars(self, _statement):
+            return iter([])
 
     app.dependency_overrides[get_db] = lambda: EmptySession()
     app.dependency_overrides[get_current_user] = lambda: test_user

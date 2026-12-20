@@ -1,4 +1,5 @@
 import pytest
+from sqlalchemy import delete
 
 from auth.services import give_token_to_user, get_password_hash
 from core.db.database import SessionLocal
@@ -20,7 +21,7 @@ def db_session():
 
 
 def _wipe(db_session):
-    db_session.query(User).filter(User.email == TEST_EMAIL).delete()
+    db_session.execute(delete(User).where(User.email == TEST_EMAIL))
     db_session.commit()
 
 

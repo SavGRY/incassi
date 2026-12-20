@@ -1,4 +1,5 @@
 import pytest
+from sqlalchemy import delete, select
 
 from auth.services import give_token_to_user, get_password_hash
 from core.db.database import SessionLocal
@@ -28,14 +29,16 @@ def generated_dir(tmp_path, monkeypatch):
 
 def _wipe(db_session) -> None:
     """Remove what a test may leave behind, even one that crashed midway"""
-    user = db_session.query(User).filter(User.email == TEST_EMAIL).first()
+    user = db_session.scalar(select(User).where(User.email == TEST_EMAIL))
     if user:
         # The ORM cascade removes the payments and the media of each incasso.
-        for incasso in db_session.query(Incasso).filter(Incasso.user_id == user.id):
+        for incasso in db_session.scalars(
+            select(Incasso).where(Incasso.user_id == user.id)
+        ):
             db_session.delete(incasso)
         db_session.delete(user)
-    db_session.query(Payment).filter(Payment.client_code == TEST_CLIENT_CODE).delete()
-    db_session.query(Client).filter(Client.code == TEST_CLIENT_CODE).delete()
+    db_session.execute(delete(Payment).where(Payment.client_code == TEST_CLIENT_CODE))
+    db_session.execute(delete(Client).where(Client.code == TEST_CLIENT_CODE))
     db_session.commit()
 
 

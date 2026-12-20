@@ -4,6 +4,7 @@ from datetime import datetime
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 
 from core.db.models import (
     Client,
@@ -65,7 +66,9 @@ def test_create_incasso_takes_the_user_from_the_session(
     )
 
     assert response.status_code == 201
-    incasso = db_session.query(Incasso).filter(Incasso.user_id == test_user.id).one()
+    incasso = db_session.scalars(
+        select(Incasso).where(Incasso.user_id == test_user.id)
+    ).one()
     assert sorted(p.amount for p in incasso.payments) == [80, 120.5]
     assert len(incasso.media) == 2
     assert all(os.path.isfile(m.pdf_path) for m in incasso.media)
@@ -283,10 +286,12 @@ def test_summary_uses_the_detected_image_type():
 
 
 def assert_nothing_saved(db_session, test_user) -> None:
-    assert not db_session.query(Incasso).filter(Incasso.user_id == test_user.id).all()
-    assert not (
-        db_session.query(Payment).filter(Payment.client_code == TEST_CLIENT_CODE).all()
-    )
+    assert not db_session.scalars(
+        select(Incasso).where(Incasso.user_id == test_user.id)
+    ).all()
+    assert not db_session.scalars(
+        select(Payment).where(Payment.client_code == TEST_CLIENT_CODE)
+    ).all()
 
 
 def test_list_documents_requires_authentication():
