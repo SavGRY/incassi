@@ -385,3 +385,38 @@ def test_preview_hides_the_other_users_documents(auth_headers, db_session):
         db_session.delete(incasso)
         db_session.delete(other)
         db_session.commit()
+
+
+def test_administrator_sees_the_other_users_documents(
+    auth_headers, db_session, test_user
+):
+    client.post(CREATE_URL, data=payment_form(a_payment()), headers=auth_headers)
+    own_media = db_session.get(
+        Media, client.get(LIST_URL, headers=auth_headers).json()[0]["id"]
+    )
+    other = User(email="admin-other@example.com", password="x", is_active=True)
+    incasso = Incasso(user=other, creation_date=datetime.now())
+    # A real file, so the preview and the download can serve it.
+    media = Media(
+        user=other, pdf_path=own_media.pdf_path, type_of_media=TypeOfMedia.envelope
+    )
+    incasso.media = [media]
+    db_session.add(incasso)
+    test_user.is_superuser = True
+    db_session.commit()
+
+    try:
+        listed = client.get(LIST_URL, headers=auth_headers).json()
+        assert media.id in [d["id"] for d in listed]
+        preview = client.get(preview_url(media.id), headers=auth_headers)
+        assert preview.status_code == 200
+        download = client.get(
+            f"{API_PREFIX}/incasso/download-incasso/{incasso.id}",
+            params={"type_of_download": "busta"},
+            headers=auth_headers,
+        )
+        assert download.status_code == 200
+    finally:
+        db_session.delete(incasso)
+        db_session.delete(other)
+        db_session.commit()

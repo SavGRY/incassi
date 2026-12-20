@@ -13,6 +13,7 @@ from fastapi import (
     status,
 )
 import pypdfium2
+from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 from starlette.responses import FileResponse, Response
 
@@ -64,21 +65,21 @@ def list_incasso_documents(
     db: Session = Depends(get_db),
 ):
     """
-    API that lists the documents generated for the caller's incassi, newest first
+    API that lists the documents of the incassi visible to the caller (all of
+    them for an administrator), newest first
 
     :param user: The current user from the request
     :param limit: How many documents to return, all of them when omitted
     :param db: The db session, defaults to Depends(get_db)
     :return: The documents, empty when there is none
     """
-    media_list = (
-        db.query(Media)
+    media_list = db.scalars(
+        select(Media)
         .options(selectinload(Media.incasso).selectinload(Incasso.payments))
-        .filter(Media.user_id == user.id, Media.incasso_id.is_not(None))
+        .where(services.visible_to(Media, user), Media.incasso_id.is_not(None))
         .order_by(Media.creation_date.desc(), Media.id.desc())
         .limit(limit)
-        .all()
-    )
+    ).all()
     return [
         IncassoDocument(
             id=m.id,
@@ -103,15 +104,16 @@ def preview_media(
     db: Session = Depends(get_db),
 ):
     """
-    API that renders the first page of one of the caller's documents as a PNG
+    API that renders the first page of a document visible to the caller as a PNG
 
     :param user: The current user from the request
     :param media_id: The document to preview
     :param db: The db session, defaults to Depends(get_db)
-    :return: The PNG, 404 when the document is not the caller's or its file is gone
+    :return: The PNG, 404 when the document is not visible to the caller or
+        its file is gone
     """
-    media = (
-        db.query(Media).filter(Media.id == media_id, Media.user_id == user.id).first()
+    media = db.scalar(
+        select(Media).where(Media.id == media_id, services.visible_to(Media, user))
     )
     if not media or not os.path.isfile(media.pdf_path):
         raise HTTPException(status_code=404, detail="Document not found")
@@ -143,14 +145,15 @@ def download_incasso(
     type_of_download: str = "",
 ):
     """
-    API that downloads the caller's documents of one type for an incasso
+    API that downloads the documents of one type of an incasso visible to the
+    caller
 
     :param user: The current user from the request
     :param incasso_id: The incasso whose documents are downloaded
     :param db: The db session, defaults to Depends(get_db)
     :param type_of_download: The type of document, as a ``TypeOfMedia`` value
-    :raise HTTPException: 404 for an unknown type, an incasso that is not the
-        caller's, or one without documents of that type
+    :raise HTTPException: 404 for an unknown type, an incasso not visible to the
+        caller, or one without documents of that type
     :return: The PDF, or a zip when there are several
     """
     # The column stores the enum *member*, so the raw string has to be resolved
@@ -163,21 +166,21 @@ def download_incasso(
             detail=f"Type of download {type_of_download} not found",
         )
 
-    # The incasso must belong to the caller, otherwise anyone authenticated
+    # The incasso must be visible to the caller, otherwise anyone authenticated
     # could download everybody else's documents by guessing an id.
-    incasso = (
-        db.query(Incasso)
-        .filter(Incasso.id == incasso_id, Incasso.user_id == user.id)
-        .first()
+    incasso = db.scalar(
+        select(Incasso).where(
+            Incasso.id == incasso_id, services.visible_to(Incasso, user)
+        )
     )
     if not incasso:
         raise HTTPException(status_code=404, detail="Incasso not found")
 
-    media_list = (
-        db.query(Media)
-        .where(Media.type_of_media == media_type, Media.incasso_id == incasso_id)
-        .all()
-    )
+    media_list = db.scalars(
+        select(Media).where(
+            Media.type_of_media == media_type, Media.incasso_id == incasso_id
+        )
+    ).all()
 
     if not media_list:
         raise HTTPException(status_code=404, detail="No file found for this incasso")

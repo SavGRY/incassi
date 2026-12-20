@@ -5,7 +5,7 @@ import os
 from datetime import datetime
 
 from fastapi import HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, select, true
 from sqlalchemy.orm import Session
 
 from core.db.models import (
@@ -20,11 +20,23 @@ from core.db.models import (
 from incasso.pdf import generate_incasso_pdf, generate_riepilogo_pdf
 from incasso.schema import PaymentFromForm
 
-__all__ = ["PDF_BASE_PATH", "create_incasso"]
+__all__ = ["PDF_BASE_PATH", "create_incasso", "visible_to"]
 
 logger = logging.getLogger(__name__)
 
 PDF_BASE_PATH = "./generated"
+
+
+def visible_to(model: type[Incasso] | type[Media], user: User) -> ColumnElement[bool]:
+    """
+    The ownership filter of every query on incassi and media: a driver sees
+    only their own rows, an administrator sees everyone's
+
+    :param model: The model queried, ``Incasso`` or ``Media``
+    :param user: The user making the request
+    :return: The condition to put in the query's ``where``
+    """
+    return true() if user.is_superuser else model.user_id == user.id
 
 
 def create_incasso(
