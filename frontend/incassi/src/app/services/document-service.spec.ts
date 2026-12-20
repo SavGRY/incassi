@@ -5,7 +5,7 @@ import {TestBed} from '@angular/core/testing';
 import type {IncassiDocument} from '../models/document';
 import {DocumentService} from './document-service';
 
-const LIST_URL = 'http://localhost:8000/api/v1/incasso/list';
+const LIST_URL = 'http://localhost:8000/api/v1/incassi/documents';
 
 const SCAN: IncassiDocument = {
   id: 8,
@@ -68,7 +68,7 @@ describe('DocumentService', () => {
 
     TestBed.inject(DocumentService).download(BUSTA).subscribe();
     httpMock
-      .expectOne('http://localhost:8000/api/v1/incasso/download-incasso/3?type_of_download=busta')
+      .expectOne('http://localhost:8000/api/v1/incassi/3/documents?type_of_download=busta')
       .flush(new Blob(['pdf'], {type: 'application/pdf'}));
 
     const link = click.mock.contexts[0] as HTMLAnchorElement;

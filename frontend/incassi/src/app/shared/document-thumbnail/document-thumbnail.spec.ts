@@ -3,7 +3,7 @@ import {HttpTestingController, provideHttpClientTesting} from '@angular/common/h
 import {TestBed} from '@angular/core/testing';
 import {DocumentThumbnail} from './document-thumbnail';
 
-const PREVIEW_URL = 'http://localhost:8000/api/v1/incasso/preview/8';
+const PREVIEW_URL = 'http://localhost:8000/api/v1/incassi/documents/8/preview';
 
 describe('DocumentThumbnail', () => {
   let httpMock: HttpTestingController;

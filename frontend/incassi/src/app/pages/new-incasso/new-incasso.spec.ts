@@ -8,8 +8,8 @@ import {CREATE_INCASSO_ERRORS} from '../../shared/utils';
 import {IncassoForm} from './incasso-form/incasso-form';
 import {NewIncassoPage} from './new-incasso';
 
-const CREATE_URL = 'http://localhost:8000/api/v1/incasso/create';
-const LIST_URL = 'http://localhost:8000/api/v1/client/list';
+const CREATE_URL = 'http://localhost:8000/api/v1/incassi';
+const LIST_URL = 'http://localhost:8000/api/v1/clients';
 
 const ROSSI: Client = {code: 12, name: 'Rossi S.r.l.', address: null, city: 'Milano', province: 'MI'};
 

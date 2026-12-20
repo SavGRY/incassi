@@ -7,8 +7,8 @@ from fastapi.testclient import TestClient
 
 client = TestClient(app)
 
-CREATE_URL = f"{API_PREFIX}/client/create"
-LIST_URL = f"{API_PREFIX}/client/list"
+CREATE_URL = f"{API_PREFIX}/clients"
+LIST_URL = f"{API_PREFIX}/clients"
 
 VALID_PAYLOAD = {
     "code": 990_001,

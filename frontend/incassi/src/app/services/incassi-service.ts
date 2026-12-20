@@ -7,7 +7,7 @@ import {type NewIncasso, type TipoPagamento, TipoPagamentoEnum} from '../models/
 @Injectable({providedIn: 'root'})
 export class IncassiService {
   private readonly http = inject(HttpClient);
-  private readonly API_URL = `${environment.apiUrl}/incasso`;
+  private readonly API_URL = `${environment.apiUrl}/incassi`;
 
   /** The backend names the payment types in English. */
   private readonly PAYMENT_TYPES: Record<TipoPagamento, string> = {
@@ -33,6 +33,6 @@ export class IncassiService {
     );
     for (const image of images) formBody.append('list_of_images', image);
 
-    await firstValueFrom(this.http.post(`${this.API_URL}/create`, formBody));
+    await firstValueFrom(this.http.post(this.API_URL, formBody));
   }
 }

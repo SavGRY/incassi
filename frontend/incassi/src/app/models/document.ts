@@ -1,6 +1,6 @@
 export type DocumentType = 'scan' | 'busta';
 
-/** A generated document as `GET /incasso/list` returns it. */
+/** A generated document as `GET /incassi/documents` returns it. */
 export interface IncassiDocument {
   id: number;
   incasso_id: number;

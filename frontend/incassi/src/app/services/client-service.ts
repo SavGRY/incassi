@@ -7,7 +7,7 @@ import {Client, ClientCreated, NewClient} from '../models/Client';
 @Injectable({providedIn: 'root'})
 export class ClientService {
   private readonly http = inject(HttpClient);
-  private readonly API_URL = `${environment.apiUrl}/client`;
+  private readonly API_URL = `${environment.apiUrl}/clients`;
 
   /**
    * Flipped by the first consumer that needs the catalogue. Until then the
@@ -15,12 +15,9 @@ export class ClientService {
    */
   private readonly askingClient = signal(false);
 
-  private readonly clientList = httpResource<Client[]>(
-    () => (this.askingClient() ? `${this.API_URL}/list` : undefined),
-    {
-      defaultValue: [],
-    }
-  );
+  private readonly clientList = httpResource<Client[]>(() => (this.askingClient() ? this.API_URL : undefined), {
+    defaultValue: [],
+  });
 
   /**
    * Reading `clientList.value()` throws while the resource is in an error state,
@@ -45,7 +42,7 @@ export class ClientService {
     formBody.set('city', client.city);
     formBody.set('province', client.province);
 
-    const resp = await firstValueFrom(this.http.post<ClientCreated>(`${this.API_URL}/create`, formBody));
+    const resp = await firstValueFrom(this.http.post<ClientCreated>(this.API_URL, formBody));
     this.clientList.set([...this.clientResponse(), resp.data]);
     return resp.data;
   }

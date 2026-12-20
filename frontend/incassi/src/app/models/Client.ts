@@ -12,7 +12,7 @@ export interface Client {
 /** Creating a client needs the same fields: the code is chosen by the user. */
 export type NewClient = Client;
 
-/** The envelope `POST /client/create` answers with. */
+/** The envelope `POST /clients` answers with. */
 export interface ClientCreated {
   message: string;
   data: Client;

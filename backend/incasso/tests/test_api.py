@@ -26,8 +26,8 @@ from incasso.tests.conftest import TEST_CLIENT_CODE
 
 client = TestClient(app)
 
-CREATE_URL = f"{API_PREFIX}/incasso/create"
-LIST_URL = f"{API_PREFIX}/incasso/list"
+CREATE_URL = f"{API_PREFIX}/incassi"
+LIST_URL = f"{API_PREFIX}/incassi/documents"
 
 # The smallest valid PNG: a single transparent pixel.
 PNG_BYTES = bytes.fromhex(
@@ -345,7 +345,7 @@ def test_list_documents_hides_the_other_users_documents(auth_headers, db_session
 
 
 def preview_url(media_id: int) -> str:
-    return f"{API_PREFIX}/incasso/preview/{media_id}"
+    return f"{API_PREFIX}/incassi/documents/{media_id}/preview"
 
 
 def test_preview_renders_the_first_page_as_png(auth_headers):
@@ -411,7 +411,7 @@ def test_administrator_sees_the_other_users_documents(
         preview = client.get(preview_url(media.id), headers=auth_headers)
         assert preview.status_code == 200
         download = client.get(
-            f"{API_PREFIX}/incasso/download-incasso/{incasso.id}",
+            f"{API_PREFIX}/incassi/{incasso.id}/documents",
             params={"type_of_download": "busta"},
             headers=auth_headers,
         )
