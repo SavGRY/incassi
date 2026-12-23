@@ -20,7 +20,7 @@ MarkupSafe==3.0.4
 mdurl==0.1.2
 packaging==26.4
 pluggy==1.6.0
-psycopg==3.3.10
+psycopg==3.3.11
 psycopg-binary==3.3.11
 pydantic==2.13.5
 pydantic-core==2.46.5
