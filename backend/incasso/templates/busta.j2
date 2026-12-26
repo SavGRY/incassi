@@ -3,66 +3,96 @@
 <head>
   <title>Incasso n°{{ incasso.id }}</title>
   <style>
-      /* Set the exact dimensions of Envelope #10 */
+      {% include 'fonts.j2' %}
+      /* Envelope 11x23cm. Printers leave the edges blank: nothing goes in the
+         outer 10mm. The top margin also holds the header, 19mm. */
       @page {
-          size: 9.5in 4.125in;
-          margin: 0;
+          size: 230mm 110mm;
+          margin: 31mm 10mm 10mm;
       }
       body {
-          outline: 1px solid black;
-          width: 9.5in;
-          height: 4.125in;
           margin: 0;
-          padding: 0;
-          font-family: Arial, sans-serif;
+          font-family: Barlow, Arial, sans-serif;
+          font-size: 13pt;
+          /* Pure black only: a colour or a dark grey makes the printer mix inks */
+          color: #000;
       }
-      .container {
-          display: flex;
-          flex-direction: column;
-          padding:1rem;
-      }
-      .intestazione {
+      /* Fixed: WeasyPrint repeats it on every page, so a second envelope has
+         its sender and recipient too */
+      header {
+          position: fixed;
+          top: -21mm;
+          left: 0;
+          right: 0;
+          height: 19mm;
+          box-sizing: border-box;
+          border-bottom: .5mm solid #000;
           display: flex;
           justify-content: space-between;
-          align-items: center;
+          line-height: 1.1;
       }
       .recipient {
-          display: flex;
-          flex-direction: column;
-          gap: 0.5rem;
-          margin-left: auto;
-          color: red;
+          width: 60mm;
+          text-align: center;
+      }
+      p {
+          margin: 0;
+      }
+      .name {
+          font: 700 22pt/1 'Barlow Condensed', Arial, sans-serif;
+      }
+      strong {
+          font-weight: 600;
+      }
+      /* Block layout, not flex: WeasyPrint cannot split a flex box across
+         pages, and the lines that do not fit are cut off. The first column
+         fills up before the second one starts. */
+      ul {
+          margin: 0;
+          padding-left: 5mm;
+          columns: 2;
+          column-gap: 6mm;
+          column-fill: auto;
+          orphans: 1;
+          widows: 1;
+          line-height: 4.9mm;
+          overflow-wrap: anywhere;
+      }
+      li {
+          margin-bottom: .8mm;
+      }
+      .amount {
+          font-weight: 600;
+          white-space: nowrap;
       }
   </style>
 </head>
 <body>
-<div class='container'>
-  <section class='intestazione'>
-    <div class='creator'> SAVINCAR DI SAVINI ALFONSO</div>
-    <div class="recipient">
-      <span class='name'>LODI SRL</span>
-      <span class='address'>Via asdadas 14</span>
-      <span class='location'>Governolo (MN)</span>
-    </div>
-  </section>
-  <section class='date'>Incassi del {{ incasso.creation_date.strftime("%d-%m-%Y") }}</section>
-  <ul>
-    {% for (client, kind), counts in lines.items() %}
-      <li>
-        <span>{{ client.name | capitalize }}</span>
-        <span>{{ kind }}</span>
-        {% for amount, count in counts.items() %}
-          <span>
-              {% if count > 1 %}
-                  {{ count }} &times;
-              {% endif %}&#8364;
-              {{ "%.2f" | format(amount) }}
-          </span>
-            {% if not loop.last %},{% endif %}
-        {% endfor %}
-      </li>
-    {% endfor %}
-  </ul>
-</div>
+<header>
+  <div>
+    <p><span class='name'>SAVINCAR</span> <strong>di Savini Alfonso</strong></p>
+    <p>Via Vittorio Veneto 75, 41015 Nonantola (MO)</p>
+  </div>
+  <div>
+    <p>Incassi del giorno</p>
+    <p class='name'>{{ incasso.creation_date.strftime("%d/%m/%Y") }}</p>
+  </div>
+  <div class='recipient'>
+    <p class='name'>LODI SRL</p>
+    <p>Via asdadas 14</p>
+    <p>Governolo (MN)</p>
+  </div>
+</header>
+<ul>
+  {% for (client, kind), counts in lines.items() %}
+    <li>
+      <span>{{ client.name }}</span>
+      <span>{{ kind }}</span>
+      {% for amount, count in counts.items() %}
+        <span class='amount'>{% if count > 1 %}{{ count }} &times; {% endif %}&#8364; {{ amount | money }}{% if not loop.last %},{% endif %}</span>
+      {% endfor %}
+    </li>
+  {% endfor %}
+</ul>
 </body>
 </html>
