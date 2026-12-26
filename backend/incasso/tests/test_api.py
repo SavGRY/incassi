@@ -6,9 +6,11 @@ from datetime import datetime
 import pypdfium2
 import pypdfium2.raw as pdfium_c
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from PIL import Image
 from sqlalchemy import select
+from sqlalchemy.exc import OperationalError
 
 from core.db.models import (
     Client,
@@ -21,6 +23,7 @@ from core.db.models import (
 )
 from core.domain import API_PREFIX
 from core.main import app
+from incasso import services
 from incasso.images import MAX_IMAGE_BYTES, MAX_IMAGES
 from incasso.pdf import (
     _get_html_for_envelope,
@@ -473,3 +476,142 @@ def test_administrator_sees_the_other_users_documents(
         db_session.delete(incasso)
         db_session.delete(other)
         db_session.commit()
+
+
+def delete_url(incasso_id: int) -> str:
+    return f"{API_PREFIX}/incassi/{incasso_id}"
+
+
+def create_and_get_id(auth_headers) -> int:
+    """Create an incasso with both documents and return its id"""
+    client.post(
+        CREATE_URL,
+        data=payment_form(a_payment()),
+        files=[a_png()],
+        headers=auth_headers,
+    )
+    return client.get(LIST_URL, headers=auth_headers).json()[0]["incasso_id"]
+
+
+@pytest.fixture
+def other_incasso(db_session):
+    """An incasso of another user, deleted on teardown"""
+    other = User(email="delete-other@example.com", password="x", is_active=True)
+    incasso = Incasso(user=other, creation_date=datetime.now())
+    incasso.media = [Media(user=other, pdf_path="", type_of_media=TypeOfMedia.envelope)]
+    db_session.add(incasso)
+    db_session.commit()
+    incasso_id, other_id = incasso.id, other.id
+
+    yield incasso_id
+
+    db_session.rollback()
+    db_session.expire_all()
+    for row in (db_session.get(Incasso, incasso_id), db_session.get(User, other_id)):
+        if row:
+            db_session.delete(row)
+    db_session.commit()
+
+
+def test_delete_requires_authentication():
+    assert client.delete(delete_url(1)).status_code == 401
+
+
+def test_delete_removes_the_incasso_its_payments_and_its_files(
+    auth_headers, db_session, test_user, generated_dir
+):
+    incasso_id = create_and_get_id(auth_headers)
+    assert len([f for f in generated_dir.rglob("*") if f.is_file()]) == 2
+
+    response = client.delete(delete_url(incasso_id), headers=auth_headers)
+
+    assert response.status_code == 204
+    assert_nothing_saved(db_session, test_user)
+    assert client.get(LIST_URL, headers=auth_headers).json() == []
+    assert not [f for f in generated_dir.rglob("*") if f.is_file()]
+
+
+def test_delete_works_when_a_file_is_already_gone(
+    auth_headers, db_session, test_user, generated_dir
+):
+    incasso_id = create_and_get_id(auth_headers)
+    next(generated_dir.rglob("*.pdf")).unlink()
+
+    response = client.delete(delete_url(incasso_id), headers=auth_headers)
+
+    assert response.status_code == 204
+    assert_nothing_saved(db_session, test_user)
+    assert not list(generated_dir.rglob("*.pdf"))
+
+
+def test_delete_hides_the_other_users_incassi(auth_headers, db_session, other_incasso):
+    response = client.delete(delete_url(other_incasso), headers=auth_headers)
+
+    assert response.status_code == 404
+    assert db_session.scalar(select(Incasso.id).where(Incasso.id == other_incasso))
+
+
+def test_administrator_deletes_the_other_users_incassi(
+    auth_headers, db_session, test_user, other_incasso
+):
+    test_user.is_superuser = True
+    db_session.commit()
+
+    response = client.delete(delete_url(other_incasso), headers=auth_headers)
+
+    assert response.status_code == 204
+    assert not db_session.scalar(select(Incasso.id).where(Incasso.id == other_incasso))
+
+
+def test_delete_keeps_the_files_when_the_commit_fails(
+    auth_headers, db_session, test_user, generated_dir, monkeypatch
+):
+    incasso_id = create_and_get_id(auth_headers)
+
+    def broken_commit():
+        raise OperationalError("DELETE", {}, Exception("secret"))
+
+    monkeypatch.setattr(db_session, "commit", broken_commit)
+    with pytest.raises(HTTPException) as error:
+        services.delete_incasso(db_session, test_user, incasso_id)
+    monkeypatch.undo()
+
+    assert error.value.status_code == 500
+    assert "secret" not in error.value.detail
+    assert db_session.get(Incasso, incasso_id)
+    assert len(list(generated_dir.rglob("*.pdf"))) == 2
+
+
+def test_delete_works_on_an_incasso_with_only_the_envelope(
+    auth_headers, db_session, test_user, generated_dir
+):
+    client.post(CREATE_URL, data=payment_form(a_payment()), headers=auth_headers)
+    incasso_id = client.get(LIST_URL, headers=auth_headers).json()[0]["incasso_id"]
+
+    response = client.delete(delete_url(incasso_id), headers=auth_headers)
+
+    assert response.status_code == 204
+    assert_nothing_saved(db_session, test_user)
+    assert not list(generated_dir.rglob("*.pdf"))
+
+
+def test_download_hides_the_other_users_incassi(auth_headers, other_incasso):
+    response = client.get(
+        f"{API_PREFIX}/incassi/{other_incasso}/documents",
+        params={"type_of_download": "busta"},
+        headers=auth_headers,
+    )
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Incasso not found"
+
+
+def test_preview_answers_404_when_the_file_is_gone(auth_headers, generated_dir):
+    create_and_get_id(auth_headers)
+    document = client.get(LIST_URL, headers=auth_headers).json()[0]
+    for pdf in generated_dir.rglob("*.pdf"):
+        pdf.unlink()
+
+    response = client.get(preview_url(document["id"]), headers=auth_headers)
+
+    assert response.status_code == 404
