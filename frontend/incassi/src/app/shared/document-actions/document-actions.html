@@ -1,0 +1,9 @@
+<p-button
+  icon="fa fa-regular fa-ellipsis-vertical"
+  [rounded]="true"
+  [text]="true"
+  severity="secondary"
+  ariaLabel="Azioni sul documento"
+  (onClick)="menu.toggle($event)" />
+<!-- On the body, or the carousel would cut it off. -->
+<p-menu #menu [model]="actions" [popup]="true" appendTo="body" />

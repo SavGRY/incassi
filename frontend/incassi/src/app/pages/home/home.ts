@@ -1,6 +1,9 @@
 import {ChangeDetectionStrategy, Component, inject, signal} from '@angular/core';
 import {Router} from '@angular/router';
+import {ConfirmationService, MessageService} from '@openng/optimus-ui/api';
+import {ConfirmDialog} from '@openng/optimus-ui/confirmdialog';
 import {Drawer} from '@openng/optimus-ui/drawer';
+import {Toast} from '@openng/optimus-ui/toast';
 import type {NewClient} from '../../models/Client';
 import {ClientService} from '../../services/client-service';
 import {DocumentService} from '../../services/document-service';
@@ -10,8 +13,9 @@ import {RecentDocuments} from '../../shared/recent-documents/recent-documents';
 
 @Component({
   selector: 'app-home',
-  imports: [RecentDocuments, CreateToggler, Drawer, ClientForm],
+  imports: [RecentDocuments, CreateToggler, Drawer, ClientForm, ConfirmDialog, Toast],
   templateUrl: './home.html',
+  providers: [ConfirmationService, MessageService],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Home {

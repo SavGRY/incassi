@@ -1,21 +1,15 @@
 import {DatePipe} from '@angular/common';
-import {Component, inject, input} from '@angular/core';
-import {Button} from '@openng/optimus-ui/button';
+import {ChangeDetectionStrategy, Component, input} from '@angular/core';
 import type {IncassiDocument} from '../../models/document';
-import {DocumentService} from '../../services/document-service';
+import {DocumentActions} from '../document-actions/document-actions';
 import {DocumentThumbnail} from '../document-thumbnail/document-thumbnail';
 
 @Component({
   selector: 'app-document-card',
-  imports: [DocumentThumbnail, Button, DatePipe],
+  imports: [DocumentThumbnail, DocumentActions, DatePipe],
   templateUrl: './document-card.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DocumentCard {
-  private readonly documentService = inject(DocumentService);
-
   document = input.required<IncassiDocument>();
-
-  onDownload(): void {
-    this.documentService.download(this.document()).subscribe();
-  }
 }

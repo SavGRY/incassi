@@ -1,6 +1,9 @@
-import {Component, computed, inject, signal} from '@angular/core';
+import {ChangeDetectionStrategy, Component, computed, inject, signal} from '@angular/core';
 import {RouterLink} from '@angular/router';
+import {ConfirmationService, MessageService} from '@openng/optimus-ui/api';
 import {ButtonDirective, ButtonIcon} from '@openng/optimus-ui/button';
+import {ConfirmDialog} from '@openng/optimus-ui/confirmdialog';
+import {Toast} from '@openng/optimus-ui/toast';
 import type {DocumentType} from '../../models/document';
 import {IncassiDocument} from '../../models/document';
 import {DocumentService} from '../../services/document-service';
@@ -10,8 +13,10 @@ type DocumentFilter = 'tutti' | DocumentType;
 
 @Component({
   selector: 'app-documenti-list',
-  imports: [DocumentListItem, RouterLink, ButtonDirective, ButtonIcon],
+  imports: [DocumentListItem, RouterLink, ButtonDirective, ButtonIcon, ConfirmDialog, Toast],
   templateUrl: './document-list.html',
+  providers: [ConfirmationService, MessageService],
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DocumentList {
   private readonly documentService = inject(DocumentService);

@@ -61,15 +61,83 @@ describe('DocumentService', () => {
     expect(documents()).toEqual([]);
   });
 
-  it('saves the PDF of a document', () => {
+  describe('once an incasso is deleted', () => {
+    const INCASSI_URL = 'http://localhost:8000/api/v1/incassi';
+    const OTHER: IncassiDocument = {...BUSTA, id: 9, incasso_id: 4};
+    const OLDER: IncassiDocument = {...BUSTA, id: 2, incasso_id: 1};
+
+    const answerList = async (documents: IncassiDocument[] | null) => {
+      TestBed.tick();
+      const request = httpMock.expectOne(`${LIST_URL}?limit=3`);
+      if (documents) request.flush(documents);
+      else request.flush(null, {status: 500, statusText: 'Server Error'});
+      await settle();
+    };
+    const loadList = async () => {
+      const documents = load(3);
+      await answerList([OTHER, SCAN, BUSTA]);
+      expect(documents()).toEqual([OTHER, SCAN, BUSTA]);
+      return documents;
+    };
+    const remove = (incassoId: number, status = 204) => {
+      const deleted = TestBed.inject(DocumentService).deleteIncasso(incassoId);
+      const request = httpMock.expectOne(`${INCASSI_URL}/${incassoId}`);
+      expect(request.request.method).toBe('DELETE');
+      request.flush(null, {status, statusText: 'Answer'});
+      return deleted;
+    };
+
+    it('leaves all its documents out at once, then fills the free places', async () => {
+      const documents = await loadList();
+
+      await remove(3);
+      expect(documents()).toEqual([OTHER]);
+
+      await answerList([OTHER, OLDER]);
+      expect(documents()).toEqual([OTHER, OLDER]);
+    });
+
+    it('keeps the other documents when the loads keep failing', async () => {
+      const documents = await loadList();
+
+      await remove(3);
+      await answerList(null);
+      expect(documents()).toEqual([OTHER]);
+
+      await remove(1);
+      await answerList(null);
+      expect(documents()).toEqual([OTHER]);
+    });
+
+    it('leaves it out when it was already gone, and still rejects', async () => {
+      const documents = await loadList();
+
+      await expect(remove(3, 404)).rejects.toMatchObject({status: 404});
+
+      expect(documents()).toEqual([OTHER]);
+      await answerList([OTHER]);
+    });
+
+    it('keeps it when the backend fails', async () => {
+      const documents = await loadList();
+
+      await expect(remove(3, 500)).rejects.toMatchObject({status: 500});
+      TestBed.tick();
+
+      expect(documents()).toEqual([OTHER, SCAN, BUSTA]);
+    });
+  });
+
+  it('saves the PDF of a document', async () => {
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:pdf');
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
 
-    TestBed.inject(DocumentService).download(BUSTA).subscribe();
+    const saved = TestBed.inject(DocumentService).download(BUSTA);
     httpMock
       .expectOne('http://localhost:8000/api/v1/incassi/3/documents?type_of_download=busta')
       .flush(new Blob(['pdf'], {type: 'application/pdf'}));
+    await saved;
 
     const link = click.mock.contexts[0] as HTMLAnchorElement;
     expect(link.download).toBe('busta_3.pdf');
