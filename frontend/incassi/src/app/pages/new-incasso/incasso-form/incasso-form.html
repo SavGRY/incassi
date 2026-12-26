@@ -123,10 +123,19 @@
                 (onSelect)='onSelectedFiles($event)'>
                 <ng-template #filelabel></ng-template>
               </p-fileupload>
+              <!-- On a phone `capture` opens the camera, elsewhere the file picker. -->
+              <input
+                #cameraInput
+                type='file'
+                accept='image/*'
+                capture='environment'
+                hidden
+                (change)='onPhotoTaken(cameraInput)' />
               <p-button
                 icon='fa fa-regular fa-camera'
                 ariaLabel='Scatta una foto'
-                [rounded]='true' />
+                [rounded]='true'
+                (onClick)='onTakePhoto(cameraInput)' />
               <p-button
                 id='scan-button'
                 icon='fa fa-regular fa-scanner-image'
@@ -253,3 +262,7 @@
     </p-step-panel>
   </p-step-panels>
 </p-stepper>
+
+@if (photo(); as file) {
+  <app-document-crop [photo]='file' (cropped)='onPhotoCropped($event)' (cancelled)='photo.set(null)' />
+}

@@ -4,6 +4,7 @@ import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {provideRouter} from '@angular/router';
 import type {Client} from '../../../models/Client';
 import {type IncassiSubmission, type NewIncasso, TipoPagamentoEnum} from '../../../models/incasso';
+import {DocumentCropper} from '../../../services/document-cropper';
 import {provideItalianLocale, retryDelay, SCANNER_RECHECK_INTERVAL_MS} from '../../../shared/utils';
 import {IncassoForm} from './incasso-form';
 
@@ -248,6 +249,30 @@ describe('IncassoForm', () => {
 
       expect(component.images().map((image) => image.file)).toEqual([first, second, third]);
       expect(element().querySelectorAll('p-image')).toHaveLength(3);
+    });
+
+    it('opens the camera, then adds the document cut out of the photo', async () => {
+      await scannerReady();
+      const load = vi.spyOn(TestBed.inject(DocumentCropper), 'load').mockResolvedValue();
+      const camera = element().querySelector('input[capture="environment"]') as HTMLInputElement;
+      const open = vi.spyOn(camera, 'click').mockImplementation(() => undefined);
+
+      buttonLabelled('Scatta una foto')?.click();
+      expect(open).toHaveBeenCalled();
+      expect(load).toHaveBeenCalled();
+
+      Object.defineProperty(camera, 'files', {value: [aPhoto()]});
+      camera.dispatchEvent(new Event('change'));
+      await settle();
+      expect(element().querySelector('app-document-crop')).not.toBeNull();
+      expect(component.images()).toEqual([]);
+
+      const document = aPhoto('ritaglio.jpg');
+      component.onPhotoCropped(document);
+      await settle();
+
+      expect(component.images().map((image) => image.file)).toEqual([document]);
+      expect(element().querySelector('app-document-crop')).toBeNull();
     });
 
     it('removes an image and frees its thumbnail', async () => {
