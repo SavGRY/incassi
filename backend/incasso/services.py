@@ -6,6 +6,7 @@ from datetime import datetime
 
 from fastapi import HTTPException, status
 from sqlalchemy import ColumnElement, select, true
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from core.db.models import (
@@ -20,7 +21,14 @@ from core.db.models import (
 from incasso.pdf import generate_incasso_pdf, generate_riepilogo_pdf
 from incasso.schema import PaymentFromForm
 
-__all__ = ["PDF_BASE_PATH", "create_incasso", "visible_to"]
+__all__ = [
+    "PDF_BASE_PATH",
+    "create_incasso",
+    "delete_incasso",
+    "get_incasso",
+    "get_media",
+    "visible_to",
+]
 
 logger = logging.getLogger(__name__)
 
@@ -145,3 +153,81 @@ def create_incasso(
         written,
     )
     return incasso
+
+
+def get_media(db: Session, user: User, media_id: int) -> Media:
+    """
+    Get a media visible to the user. Its file may be gone from the disk: who
+    needs it has to check
+
+    :param db: The session of the request
+    :param user: The user making the request
+    :param media_id: The media to get
+    :raise HTTPException: 404 when the media is not visible to the user
+    :return: The media
+    """
+    media = db.scalar(
+        select(Media).where(Media.id == media_id, visible_to(Media, user))
+    )
+    if not media:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Document not found"
+        )
+    return media
+
+
+def get_incasso(db: Session, user: User, incasso_id: int) -> Incasso:
+    """
+    Get an incasso visible to the user
+
+    :param db: The session of the request
+    :param user: The user making the request
+    :param incasso_id: The incasso to get
+    :raise HTTPException: 404 when the incasso is not visible to the user
+    :return: The incasso, with its documents in ``media``
+    """
+    incasso = db.scalar(
+        select(Incasso).where(Incasso.id == incasso_id, visible_to(Incasso, user))
+    )
+    if not incasso:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Incasso not found"
+        )
+    return incasso
+
+
+def delete_incasso(db: Session, user: User, incasso_id: int) -> None:
+    """
+    Delete an incasso with its payments, its documents and their media
+    The deletes have CASCADE on the models
+
+    :param db: The session of the request
+    :param user: The user making the request
+    :param incasso_id: The incasso to delete
+    :raise HTTPException: 404 when the incasso is not visible to the user, 500
+        when it cannot be deleted
+    """
+    # Read before the commit: afterwards the user is expired.
+    user_id = user.id
+    try:
+        incasso = get_incasso(db, user, incasso_id)
+        paths = [m.pdf_path for m in incasso.media]
+
+        # deleting cascade on media and payment
+        db.delete(incasso)
+        db.commit()
+    except SQLAlchemyError:
+        db.rollback()
+        logger.exception("Could not delete incasso %s", incasso_id)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Could not delete the incasso",
+        ) from None
+
+    for path in paths:
+        try:
+            os.remove(path)
+        except OSError as error:
+            logger.error("Could not remove %s: %s", path, error)
+
+    logger.info("User %s deleted incasso %s", user_id, incasso_id)

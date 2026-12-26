@@ -1,4 +1,5 @@
 import io
+import logging
 import os
 import zipfile
 
@@ -23,6 +24,8 @@ from core.db.models import Incasso, Media, TypeOfMedia
 from incasso import services
 from incasso.images import read_images
 from incasso.schema import IncassoDocument, PaymentListModel
+
+logger = logging.getLogger(__name__)
 
 # 72 dpi times this: an A4 page becomes about 300x420 px, sharp on a card.
 PREVIEW_SCALE = 0.5
@@ -112,17 +115,18 @@ def preview_media(
     :return: The PNG, 404 when the document is not visible to the caller or
         its file is gone
     """
-    media = db.scalar(
-        select(Media).where(Media.id == media_id, services.visible_to(Media, user))
-    )
-    if not media or not os.path.isfile(media.pdf_path):
+    media = services.get_media(db, user, media_id)
+    if not os.path.isfile(media.pdf_path):
+        logger.warning("The file %s of media %s is gone", media.pdf_path, media.id)
         raise HTTPException(status_code=404, detail="Document not found")
 
     pdf = pypdfium2.PdfDocument(media.pdf_path)
+
     try:
         image = pdf[0].render(scale=PREVIEW_SCALE).to_pil()
     finally:
         pdf.close()
+
     buffer = io.BytesIO()
     image.save(buffer, format="PNG")
     return Response(
@@ -168,19 +172,9 @@ def download_incasso(
 
     # The incasso must be visible to the caller, otherwise anyone authenticated
     # could download everybody else's documents by guessing an id.
-    incasso = db.scalar(
-        select(Incasso).where(
-            Incasso.id == incasso_id, services.visible_to(Incasso, user)
-        )
-    )
-    if not incasso:
-        raise HTTPException(status_code=404, detail="Incasso not found")
+    incasso = services.get_incasso(db, user, incasso_id)
 
-    media_list = db.scalars(
-        select(Media).where(
-            Media.type_of_media == media_type, Media.incasso_id == incasso_id
-        )
-    ).all()
+    media_list = [m for m in incasso.media if m.type_of_media == media_type]
 
     if not media_list:
         raise HTTPException(status_code=404, detail="No file found for this incasso")
@@ -207,3 +201,22 @@ def download_incasso(
         filename=os.path.basename(media.pdf_path),
         media_type="application/pdf",
     )
+
+
+@router.delete(path="/{incasso_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_incasso(
+    user: CurrentUser,
+    incasso_id: int,
+    db: Session = Depends(get_db),
+) -> None:
+    """
+    API that deletes an incasso visible to the caller, with its payments and
+    all its documents
+
+    :param user: The current user from the request
+    :param incasso_id: The incasso to delete
+    :param db: The db session, defaults to Depends(get_db)
+    :raise HTTPException: 404 when the incasso is not visible to the caller,
+        500 when it cannot be deleted
+    """
+    services.delete_incasso(db=db, user=user, incasso_id=incasso_id)
