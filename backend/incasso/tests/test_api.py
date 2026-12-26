@@ -133,13 +133,67 @@ def test_envelope_groups_the_payments_by_client_and_type():
 
     assert html.count("<li>") == 3
     assert (
-        "<span>Rossi</span> <span>contanti</span> <span> 2 &times; &#8364; 50.00"
-        in html
+        "<span>rossi</span> <span>contanti</span> "
+        "<span class='amount'>2 &times; &#8364; 50,00</span>" in html
     )
-    assert "<span>Rossi</span> <span>assegno</span> <span> &#8364; 50.00" in html
-    assert "<span>Bianchi</span> <span>assegno</span> <span> &#8364; 30.00" in html
+    assert (
+        "<span>rossi</span> <span>assegno</span> "
+        "<span class='amount'>&#8364; 50,00</span>" in html
+    )
+    assert (
+        "<span>bianchi</span> <span>assegno</span> "
+        "<span class='amount'>&#8364; 30,00</span>" in html
+    )
     # Rossi (code 1) first, both lines together, though Bianchi paid between.
-    assert html.index("<span>Rossi</span> <span>assegno") < html.index("Bianchi")
+    assert html.index("<span>rossi</span> <span>assegno") < html.index("bianchi")
+
+
+# What most printers leave blank along the edges is about 5mm.
+PRINT_MARGIN = 9 / 25.4 * 72
+
+
+@pytest.mark.parametrize(
+    ("clients", "name", "pages"),
+    [
+        (1, "Rossi", 1),
+        (24, "Rossi", 1),
+        (25, "Rossi", 2),
+        (80, "Rossi", 4),
+        (30, "Autocarrozzeria Fratelli Bianchi e Figli di Mario SNC", None),
+        (30, "R" * 90, None),
+    ],
+    ids=["one", "full", "one too many", "many", "long names", "unbreakable names"],
+)
+def test_envelope_prints_every_line_inside_the_margins(clients, name, pages):
+    payments = [
+        Payment(
+            client_code=code,
+            client=Client(code=code, name=f"#{name}"),
+            type_of_payment=TypeOfPayment.check,
+            amount=123456.78,
+        )
+        for code in range(clients)
+    ]
+    incasso = Incasso(creation_date=datetime(2026, 12, 20), payments=payments)
+
+    pdf = pypdfium2.PdfDocument(generate_incasso_pdf(incasso).write_pdf())
+
+    printed = 0
+    for page in pdf:
+        width, height = page.get_size()
+        text_page = page.get_textpage()
+        text = text_page.get_text_range()
+        printed += text.count("#")
+        assert "SAVINCAR" in text
+        assert "LODI SRL" in text
+        for index in range(text_page.count_chars()):
+            left, bottom, right, top = text_page.get_charbox(index)
+            if left == right:
+                continue  # a space
+            assert left >= PRINT_MARGIN and right <= width - PRINT_MARGIN
+            assert bottom >= PRINT_MARGIN and top <= height - PRINT_MARGIN
+    assert printed == clients
+    assert pages is None or len(pdf) == pages
 
 
 def test_envelope_escapes_the_client_name():
@@ -321,19 +375,34 @@ def images_per_page(images: list[tuple[str, bytes]]) -> list[int]:
 @pytest.mark.parametrize(
     ("images", "per_page"),
     [
-        ([a_jpeg(1000, 1600)], 3),
-        ([a_jpeg(1000, 1600)] * 7, 3),
-        ([a_jpeg(1600, 700)] * 4, 4),
-        ([a_jpeg(1600, 700)] * 8, 4),
+        ([a_jpeg(1700, 1000)], [1]),
+        ([a_jpeg(1700, 1000)] * 9, [8, 1]),
+        ([a_jpeg(1680, 700)] * 13, [12, 1]),
+        ([a_jpeg(1700, 1000)] * 7 + [a_jpeg(1680, 700)] * 3, [8, 2]),
+        ([a_jpeg(1000, 1700)] * 5, [4, 1]),
+        ([a_jpeg(1700, 1000)] * MAX_IMAGES, [8, 8, 8, 6]),
     ],
-    ids=["one receipt", "seven receipts", "four cheques", "eight cheques"],
+    ids=["one receipt", "receipts", "cheques", "mixed", "portrait", "the most"],
 )
 def test_summary_shows_every_image_and_no_blank_page(images, per_page):
-    counts = images_per_page(images)
+    assert images_per_page(images) == per_page
 
-    assert sum(counts) == len(images)
-    assert all(counts)
-    assert max(counts) <= per_page
+
+def test_summary_prints_the_footer_on_every_page():
+    pdf = pypdfium2.PdfDocument(
+        generate_riepilogo_pdf([a_jpeg(1700, 1000)] * 9).write_pdf()
+    )
+
+    assert len(pdf) == 2
+    for number, page in enumerate(pdf, start=1):
+        width, height = page.get_size()
+        # Only the bottom margin, and not what a printer leaves blank.
+        footer = page.get_textpage().get_text_bounded(
+            PRINT_MARGIN, 20, width - PRINT_MARGIN, 14 / 25.4 * 72
+        )
+        assert "SAVINCAR di Savini Alfonso" in footer
+        assert f"Generato il {datetime.today():%d/%m/%Y}" in footer
+        assert f"Pagina {number} di 2" in footer
 
 
 def assert_nothing_saved(db_session, test_user) -> None:
