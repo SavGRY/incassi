@@ -376,11 +376,11 @@ def images_per_page(images: list[tuple[str, bytes]]) -> list[int]:
     ("images", "per_page"),
     [
         ([a_jpeg(1700, 1000)], [1]),
-        ([a_jpeg(1700, 1000)] * 9, [8, 1]),
-        ([a_jpeg(1680, 700)] * 13, [12, 1]),
-        ([a_jpeg(1700, 1000)] * 7 + [a_jpeg(1680, 700)] * 3, [8, 2]),
-        ([a_jpeg(1000, 1700)] * 5, [4, 1]),
-        ([a_jpeg(1700, 1000)] * MAX_IMAGES, [8, 8, 8, 6]),
+        ([a_jpeg(1700, 1000)] * 4, [3, 1]),
+        ([a_jpeg(1680, 700)] * 5, [4, 1]),
+        ([a_jpeg(1700, 1000)] * 2 + [a_jpeg(1680, 700)] * 3, [3, 2]),
+        ([a_jpeg(1000, 1700)] * 4, [3, 1]),
+        ([a_jpeg(1700, 1000)] * MAX_IMAGES, [3] * (MAX_IMAGES // 3)),
     ],
     ids=["one receipt", "receipts", "cheques", "mixed", "portrait", "the most"],
 )
@@ -388,9 +388,26 @@ def test_summary_shows_every_image_and_no_blank_page(images, per_page):
     assert images_per_page(images) == per_page
 
 
+def test_summary_puts_one_image_per_row():
+    """Portrait images are narrow enough to sit side by side: they must not"""
+    images = [a_jpeg(1000, 1700)] * 3
+    page = pypdfium2.PdfDocument(generate_riepilogo_pdf(images).write_pdf())[0]
+    boxes = [
+        image.get_bounds()
+        for image in page.get_objects(filter=[pdfium_c.FPDF_PAGEOBJ_IMAGE])
+    ]
+    rows = sorted(((bottom, top) for _, bottom, _, top in boxes), reverse=True)
+
+    assert len(rows) == 3
+    assert all(
+        above_bottom > below_top
+        for (above_bottom, _), (_, below_top) in zip(rows, rows[1:], strict=False)
+    )
+
+
 def test_summary_prints_the_footer_on_every_page():
     pdf = pypdfium2.PdfDocument(
-        generate_riepilogo_pdf([a_jpeg(1700, 1000)] * 9).write_pdf()
+        generate_riepilogo_pdf([a_jpeg(1700, 1000)] * 4).write_pdf()
     )
 
     assert len(pdf) == 2

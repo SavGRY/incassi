@@ -89,21 +89,14 @@
         #recipient > .value {
             margin-top: 5.5mm;
         }
-        /* Images flow like words, not in a flex or grid box: WeasyPrint breaks
-           the pages between the lines and never cuts one. Two landscape images
-           fill the 190mm of a line, 4 lines of receipts fill a page. The height
-           limit is for the portrait ones. */
-        #images {
-            text-align: center;
-            font-size: 0;
-            orphans: 1;
-            widows: 1;
-        }
+        /* One image per row, as blocks and not in a flex or grid box:
+           WeasyPrint breaks the pages between them and never cuts one.
+           The limits fit 3 receipts or 4 cheques in a page, header included. */
         #images > img {
-            max-width: 94mm;
-            max-height: 112mm;
-            margin: 0 .4mm 2mm;
-            vertical-align: top;
+            display: block;
+            max-width: 137mm;
+            max-height: 80mm;
+            margin: 0 auto 2mm;
         }
     </style>
 </head>
