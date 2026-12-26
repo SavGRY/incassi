@@ -15,11 +15,5 @@
   <p-tag
     [value]="tag().label"
     [severity]="tag().severity" />
-  <p-button
-    icon="fa fa-regular fa-download"
-    [rounded]="true"
-    [text]="true"
-    severity="secondary"
-    ariaLabel="Scarica il documento"
-    (onClick)="onDownload()" />
+  <app-document-actions [document]="document()" />
 </div>

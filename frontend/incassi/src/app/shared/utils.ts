@@ -46,6 +46,16 @@ export const CREATE_INCASSO_ERRORS: Record<number, string> = {
   422: 'Dati non validi, oppure un file non è una foto JPEG o PNG.',
 };
 
+/** Why the backend did not send the PDF of a document. */
+export const DOWNLOAD_ERRORS: Record<number, string> = {
+  404: 'Il documento non esiste più.',
+};
+
+/** Why the backend did not delete an incasso. */
+export const DELETE_INCASSO_ERRORS: Record<number, string> = {
+  404: "L'incasso era già stato eliminato.",
+};
+
 /** Hands `blob` to the browser as a download named `name`. */
 export const saveFile = (blob: Blob, name: string): void => {
   const url = URL.createObjectURL(blob);

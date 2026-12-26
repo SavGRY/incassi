@@ -1,10 +1,11 @@
 <div
   class="relative flex h-full w-full items-center justify-center overflow-hidden rounded-lg border border-surface-200 bg-surface-0 shadow-sm dark:border-surface-700 dark:bg-surface-900">
   @if (showBadge()) {
+    <!-- Opaque in the dark theme too, or the label is lost on the white sheet. -->
     <p-tag
       [value]="tag().label"
       [severity]="tag().severity"
-      class="absolute top-1.5 right-1.5 z-10" />
+      class="absolute top-1.5 right-1.5 z-10 dark:bg-surface-800!" />
   }
   @if (previewUrl(); as url) {
     <p-image [src]='url' [preview]='true' alt='Image'>
