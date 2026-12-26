@@ -27,8 +27,10 @@ import type {FileSelectEvent} from '@openng/optimus-ui/types/fileupload';
 import type {Client} from '../../../models/Client';
 import {type IncassiSubmission, type NewIncasso, type TipoPagamento, TipoPagamentoEnum} from '../../../models/incasso';
 import {ClientService} from '../../../services/client-service';
+import {DocumentCropper} from '../../../services/document-cropper';
 import {ScannerService} from '../../../services/scanner-service';
 import {SCAN_ERRORS} from '../../../shared/utils';
+import {DocumentCrop} from '../document-crop/document-crop';
 import {IncassoList} from '../incasso-list/incasso-list';
 
 /** An image of the round, with the URL that shows its thumbnail. */
@@ -54,6 +56,7 @@ interface RoundImage {
     StepPanels,
     StepPanel,
     IncassoList,
+    DocumentCrop,
     CurrencyPipe,
   ],
   templateUrl: './incasso-form.html',
@@ -62,6 +65,7 @@ interface RoundImage {
 export class IncassoForm implements OnInit {
   private readonly clientService = inject(ClientService);
   private readonly scannerService = inject(ScannerService);
+  private readonly documentCropper = inject(DocumentCropper);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly STEP_INCASSI = 1;
@@ -89,6 +93,8 @@ export class IncassoForm implements OnInit {
 
   autocomplete = signal<Client[]>([]);
   isScanning = signal(false);
+  /** The photo just taken, while its document is being cut out. */
+  photo = signal<File | null>(null);
 
   /**
    * Watches the printer only while the images step is open: leaving the step,
@@ -210,6 +216,23 @@ export class IncassoForm implements OnInit {
   onRemoveImage(index: number): void {
     URL.revokeObjectURL(this.images()[index].url);
     this.images.update((images) => images.filter((_, i) => i !== index));
+  }
+
+  onTakePhoto(cameraInput: HTMLInputElement): void {
+    // Loaded while the user is taking the photo. A failure shows up on the crop.
+    this.documentCropper.load().catch(() => undefined);
+    cameraInput.click();
+  }
+
+  onPhotoTaken(cameraInput: HTMLInputElement): void {
+    this.photo.set(cameraInput.files?.[0] ?? null);
+    // Emptied, it lets the same file be picked again.
+    cameraInput.value = '';
+  }
+
+  onPhotoCropped(file: File): void {
+    this.addImage(file);
+    this.photo.set(null);
   }
 
   onScan(): void {

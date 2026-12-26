@@ -28,6 +28,11 @@
               {
                 "glob": "**/*",
                 "input": "public"
+              },
+              {
+                "glob": "opencv.js",
+                "input": "node_modules/jscanify/src",
+                "output": "vendor"
               }
             ],
             "styles": ["src/styles.scss"]

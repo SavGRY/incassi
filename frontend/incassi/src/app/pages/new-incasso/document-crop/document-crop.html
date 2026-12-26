@@ -1,0 +1,68 @@
+<p-dialog
+  header='Ritaglia il documento'
+  [visible]='true'
+  (visibleChange)='cancelled.emit()'
+  [modal]='true'
+  [draggable]='false'
+  [resizable]='false'
+  [style]="{width: '40rem', maxWidth: '100%'}"
+  maskStyleClass='px-4'
+  closeAriaLabel='Chiudi'>
+  <div class='flex flex-col gap-4'>
+    <!-- The side padding leaves room for the handles of corners on the edge of the photo. -->
+    <div class='flex justify-center p-6'>
+      <div #frame class='relative'>
+        <img
+          #image
+          [src]='photoUrl()'
+          alt='Foto da ritagliare'
+          class='block max-h-[55vh] max-w-full select-none'
+          (load)='onPhotoLoaded(image)'
+          (error)='onPhotoError()' />
+
+        @if (state() === 'ready') {
+          <svg viewBox='0 0 100 100' preserveAspectRatio='none' class='absolute inset-0 h-full w-full' aria-hidden='true'>
+            <!-- Everything outside the outline is darkened: it will be cut away. -->
+            <path [attr.d]="'M0 0H100V100H0Z' + outline()" fill-rule='evenodd' class='fill-black/50' />
+            <path [attr.d]='outline()' vector-effect='non-scaling-stroke' class='fill-none stroke-primary stroke-2' />
+          </svg>
+          @for (corner of corners(); track $index) {
+            <button
+              type='button'
+              data-corner
+              [attr.aria-label]="'Angolo ' + CORNER_LABELS[$index] + ': spostalo con le frecce'"
+              class='absolute size-11 -translate-1/2 touch-none cursor-move rounded-full border-3 border-primary bg-white/30'
+              [style.left.%]='corner.x * 100'
+              [style.top.%]='corner.y * 100'
+              (pointerdown)='onDragStart($event, $index, frame)'
+              (pointermove)='onDrag($event, $index, frame)'
+              (lostpointercapture)='onDragEnd($event)'
+              (keydown)='onKey($event, $index)'></button>
+          }
+        }
+      </div>
+    </div>
+
+    <div aria-live='polite'>
+      @if (state() === 'loading') {
+        <p class='m-0 text-center text-sm'><i class='fa fa-solid fa-spinner fa-spin' aria-hidden='true'></i> Preparo il ritaglio, la prima volta serve qualche secondo…</p>
+      }
+      @if (state() === 'detecting') {
+        <p class='m-0 text-center text-sm'><i class='fa fa-solid fa-spinner fa-spin' aria-hidden='true'></i> Cerco il documento…</p>
+      }
+      @if (message(); as text) {
+        <p-message severity='warn' size='small' variant='simple'>{{ text }}</p-message>
+      }
+    </div>
+  </div>
+
+  <ng-template #footer>
+    <p-button label='Annulla' severity='secondary' [text]='true' (onClick)='cancelled.emit()' />
+    <p-button
+      [label]="usesWholePhoto() ? 'Usa foto intera' : 'Usa foto'"
+      icon='fa fa-regular fa-check'
+      [loading]='isCropping()'
+      [disabled]='!canConfirm() || isCropping()'
+      (onClick)='onConfirm(image)' />
+  </ng-template>
+</p-dialog>
