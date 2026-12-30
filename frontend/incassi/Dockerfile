@@ -1,4 +1,4 @@
-FROM node:24-slim
+FROM node:26-slim
 LABEL maintainer="Rudy Savini"
 
 WORKDIR /incassi
